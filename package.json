@@ -1,0 +1,9 @@
+{
+  "name": "grade-five-habit-board",
+  "version": "1.0.0",
+  "description": "五年級班級習慣打卡板 — 精緻視覺、班級共同成長樹與個人化達標解鎖裝飾系統",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}

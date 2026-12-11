@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>五年級習慣打卡板</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-theme="journal">
+  <!-- Seasonal Floating Particles -->
+  <div id="particleLayer" class="particle-layer" aria-hidden="true"></div>
+
+  <!-- Optional Password Gate -->
+  <div id="authOverlay" class="auth-overlay hidden">
+    <div class="auth-card">
+      <div class="auth-emblem">🌱</div>
+      <h1>班級習慣打卡板</h1>
+      <p>請輸入班級網站專用密碼以進入打卡板。</p>
+      <form id="authForm" class="auth-form">
+        <label class="field-label" for="authPassword">網站專用密碼</label>
+        <input id="authPassword" type="password" class="input" placeholder="請輸入密碼" autocomplete="current-password" required />
+        <div id="authError" class="auth-error"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%; padding:11px;">進入打卡板</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Hero Header -->
+  <header id="boardHero" class="board-hero">
+    <div class="hero-scrim"></div>
+    <div class="container hero-inner">
+      <div class="hero-top">
+        <div>
+          <div class="hero-kicker">
+            <span id="heroSubtitle">五年級班級常規與習慣培養</span>
+            <span>•</span>
+            <span id="heroDateText"></span>
+          </div>
+          <h1 class="hero-title">
+            <span id="heroTitle">班級習慣打卡板</span>
+            <span id="heroThemeBadge" class="hero-theme-pill">📒 溫暖手帳風</span>
+          </h1>
+        </div>
+
+        <div class="hero-actions">
+          <button id="btnSoundToggle" class="glass-btn" type="button" title="切換打卡音效">
+            <span id="soundIcon">🔔</span>
+            <span id="soundText">音效：開</span>
+          </button>
+          <button id="btnAppearance" class="glass-btn" type="button">
+            <span>🎨</span>
+            <span>外觀與封面</span>
+          </button>
+          <button id="btnSettings" class="glass-btn" type="button">
+            <span>⚙️</span>
+            <span>班級管理</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="hero-nav-row">
+        <nav class="tab-group" aria-label="打卡板分頁">
+          <button id="tabDaily" class="tab-btn active" type="button">每日打卡</button>
+          <button id="tabMonthly" class="tab-btn" type="button">月度總覽</button>
+        </nav>
+
+        <div id="quickThemeStrip" class="quick-theme-strip" aria-label="快速切換全站主題"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Cover Photo Position Editor (Shown when adjusting cover) -->
+  <div id="coverEditorBar" class="cover-editor-bar hidden">
+    <div class="container cover-editor-inner">
+      <div><strong>🖼️ 封面位置調整：</strong>可直接拖曳上方封面圖，或使用滑桿微調。</div>
+      <div class="cover-sliders">
+        <label>縮放 <input id="rangeCoverZoom" type="range" min="100" max="220" value="100" /><span id="valCoverZoom">100%</span></label>
+        <label>水平 <input id="rangeCoverX" type="range" min="0" max="100" value="50" /><span id="valCoverX">50%</span></label>
+        <label>垂直 <input id="rangeCoverY" type="range" min="0" max="100" value="50" /><span id="valCoverY">50%</span></label>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button id="btnCoverResetPos" class="btn btn-sm" type="button">重設</button>
+        <button id="btnCoverCancel" class="btn btn-sm" type="button">取消</button>
+        <button id="btnCoverApply" class="btn btn-primary btn-sm" type="button">套用背景</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sticky Sync Status Bar -->
+  <div class="sync-bar">
+    <div class="container sync-bar-inner">
+      <div>
+        <span id="syncDot" class="sync-dot"></span>
+        <span id="syncStatusText">資料已同步</span>
+      </div>
+      <div id="unlockLegendHint" style="font-size:0.78rem;">
+        📅 最後一天：116年1月21日 · ✨ 達標自動解鎖：20次印章 · 連5天底紋貼紙 · 連10天流光邊框 · 連20天頭像框
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="container main-wrap">
+
+    <!-- ==================== TAB 1: DAILY CHECK-IN ==================== -->
+    <div id="viewDaily" style="display:flex; flex-direction:column; gap:20px;">
+
+      <!-- Top Dashboard: Progress + Shared Growth Tree -->
+      <section class="dashboard-grid">
+
+        <!-- Left: Class Today Progress -->
+        <div class="panel progress-panel">
+          <div>
+            <div class="progress-header">
+              <div>
+                <h2 style="margin:0; font-size:1.05rem;">全班當日完成進度</h2>
+                <p id="todayBreakdownText" style="margin:4px 0 0; font-size:0.84rem; color:var(--text-muted);">0 / 0 項已完成</p>
+              </div>
+              <div class="progress-ring-wrap">
+                <svg viewBox="0 0 80 80" width="78" height="78">
+                  <circle cx="40" cy="40" r="33" fill="none" stroke="var(--surface-soft)" stroke-width="8"></circle>
+                  <circle id="todayRingCircle" cx="40" cy="40" r="33" fill="none" stroke="var(--accent)" stroke-width="8"
+                          stroke-linecap="round" stroke-dasharray="207.35" stroke-dashoffset="207.35"
+                          transform="rotate(-90 40 40)" style="transition: stroke-dashoffset 0.5s ease;"></circle>
+                </svg>
+                <div id="todayPctText" class="progress-ring-text">0%</div>
+              </div>
+            </div>
+
+            <div class="linear-track" style="margin-top:12px;">
+              <div id="todayBarFill" class="linear-fill" style="width:0%;"></div>
+            </div>
+          </div>
+
+          <div class="heroes-box">
+            <div style="font-weight:700; display:flex; justify-content:space-between; align-items:center;">
+              <span>🌟 今日全數完成名單</span>
+              <span id="heroesCount" style="color:var(--accent);">0 位</span>
+            </div>
+            <div id="todayHeroesList" class="heroes-list"></div>
+          </div>
+
+          <div class="progress-actions">
+            <button id="btnToggleTaskDrawer" class="btn btn-primary" type="button">＋ 安排習慣任務</button>
+            <button id="btnToggleEditMode" class="btn" type="button">✏️ 整理任務</button>
+          </div>
+        </div>
+
+        <!-- Right: Class Shared Growth Tree -->
+        <div class="tree-panel">
+          <div class="tree-top">
+            <div>
+              <div class="tree-stage-pill">
+                <span>🌳 班級共同成長樹</span>
+                <span id="treeStageBadge">階段 1</span>
+              </div>
+              <h2 style="margin:0; font-size:1.05rem;">
+                <span id="treeMonthLabel">本月</span>全班累積：<span id="treeMonthlyTotal" style="color:var(--accent);">0</span> 次打卡
+              </h2>
+              <p id="treeNextHint" style="margin:3px 0 0; font-size:0.8rem; color:var(--text-muted);"></p>
+            </div>
+            <div style="font-size:0.78rem; font-weight:700; padding:4px 10px; border-radius:999px; background:var(--surface); border:1px solid var(--border); color:var(--text-muted);">
+              每 60 次解鎖新配件
+            </div>
+          </div>
+
+          <div class="tree-body">
+            <div class="tree-svg-box">
+              <svg id="growthTreeSvg" viewBox="0 0 320 250" role="img" aria-label="班級共同成長樹"></svg>
+            </div>
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:700; margin-bottom:8px;">
+                <span>解鎖小配件（點選掛上／收納）</span>
+                <span id="treeAccCount" style="color:var(--accent);">0 / 8</span>
+              </div>
+              <div id="treeAccList" class="tree-acc-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Collapsible Task Assignment Drawer -->
+      <section id="taskDrawer" class="panel task-drawer hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+          <div>
+            <h2 style="margin:0; font-size:1.08rem;">安排習慣任務</h2>
+            <p style="margin:2px 0 0; font-size:0.82rem; color:var(--text-muted);">可輸入自訂任務，或點選下方常用任務（支援複選一次加入）。</p>
+          </div>
+          <button id="btnCloseTaskDrawer" class="btn btn-sm" type="button">收合</button>
+        </div>
+
+        <label class="field-label" for="inputCustomTask">自訂任務</label>
+        <input id="inputCustomTask" type="text" class="input" placeholder="例如：整理抽屜、課前預習國語" />
+
+        <div style="margin-top:12px; font-size:0.8rem; font-weight:700; color:var(--text-muted);">常用任務（點選可複選）</div>
+        <div id="presetChipsWrap" class="preset-chips"></div>
+
+        <div class="task-meta-grid">
+          <div>
+            <label class="field-label" for="selectCategory">習慣類別</label>
+            <select id="selectCategory" class="select"></select>
+          </div>
+          <div>
+            <label class="field-label" for="selectTargetStudent">分配對象</label>
+            <select id="selectTargetStudent" class="select"></select>
+          </div>
+          <div>
+            <label class="field-label" for="inputTaskDate">目標日期（僅限今日新增，最晚 116/01/21）</label>
+            <input id="inputTaskDate" type="date" class="input" max="2027-01-21" />
+          </div>
+        </div>
+
+        <div id="taskDateLockHint" class="lock-banner hidden" style="margin-top:12px;"></div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:16px;">
+          <button id="btnAddTasks" class="btn btn-primary" type="button">＋ 加入打卡卡片</button>
+          <button id="btnRebuildSix" class="btn" type="button">🔄 重建當日六項固定任務</button>
+        </div>
+      </section>
+
+      <!-- Student Cards Toolbar -->
+      <section class="section-toolbar">
+        <h2 class="section-title">
+          <span>學生打卡卡片</span>
+          <span id="editModePill" class="hidden" style="font-size:0.76rem; padding:3px 10px; border-radius:999px; background:var(--danger-soft); color:var(--danger);">整理任務模式中</span>
+          <span id="futureReadonlyPill" class="hidden" style="font-size:0.76rem; padding:3px 10px; border-radius:999px; background:var(--accent-soft); color:var(--accent);">🔒 未到日期・僅供檢視</span>
+        </h2>
+
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+          <div class="date-nav">
+            <button id="btnPrevDay" class="btn btn-sm" style="border:none;" type="button" title="前一天">◀</button>
+            <input id="inputViewDate" type="date" class="input" max="2027-01-21" aria-label="查看日期" />
+            <button id="btnToday" class="btn btn-sm btn-soft" type="button">今天</button>
+            <button id="btnNextDay" class="btn btn-sm" style="border:none;" type="button" title="後一天">▶</button>
+          </div>
+          <button id="btnOpenBadgeGuide" class="btn btn-sm" type="button">🏆 連續徽章一覽</button>
+        </div>
+      </section>
+
+      <div id="futureLockBanner" class="lock-banner hidden"></div>
+
+      <!-- Student Cards Grid -->
+      <section id="studentGrid" class="student-grid"></section>
+    </div>
+
+    <!-- ==================== TAB 2: MONTHLY OVERVIEW ==================== -->
+    <section id="viewMonthly" class="panel hidden">
+      <div class="monthly-header">
+        <div>
+          <h2 style="margin:0; font-size:1.2rem;">月度完成總覽</h2>
+          <p id="monthlySummaryText" style="margin:4px 0 0; font-size:0.86rem; color:var(--text-muted);"></p>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.84rem; font-weight:600; padding:6px 11px; border-radius:10px; background:var(--surface-soft); cursor:pointer;">
+            <input id="chkWeekdaysOnly" type="checkbox" checked />
+            <span>僅看上課日（隱藏週末）</span>
+          </label>
+          <button id="btnPrevMonth" class="btn btn-sm" type="button">◀ 上個月</button>
+          <span id="monthLabelText" style="font-weight:800; min-width:105px; text-align:center;"></span>
+          <button id="btnNextMonth" class="btn btn-sm" type="button">下個月 ▶</button>
+        </div>
+      </div>
+
+      <div class="legend-row">
+        <span class="legend-pill st-empty">尚未安排</span>
+        <span class="legend-pill st-zero">尚未完成</span>
+        <span class="legend-pill st-partial">部分完成</span>
+        <span class="legend-pill st-full">全部完成</span>
+        <span class="legend-pill st-exempt">免計</span>
+        <span style="font-size:0.78rem; color:var(--text-muted); margin-left:auto;">💡 點擊任一天格子可直接跳轉查看當日打卡</span>
+      </div>
+
+      <div class="table-scroll">
+        <table id="monthlyTable" class="month-table"></table>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL: STUDENT CUSTOMIZATION STUDIO ==================== -->
+  <div id="modalCustomize" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div style="display:flex; align-items:center; gap:12px; min-width:0;">
+          <div id="customModalAvatar"></div>
+          <div style="min-width:0;">
+            <h3 id="customModalTitle">裝扮專屬卡片</h3>
+            <div id="customModalSubtitle" style="font-size:0.8rem; color:var(--text-muted);"></div>
+          </div>
+        </div>
+        <button class="modal-close" type="button" data-close="modalCustomize" aria-label="關閉">✕</button>
+      </div>
+      <div id="customModalBody" class="modal-body"></div>
+      <div class="modal-foot">
+        <button class="btn btn-primary" type="button" data-close="modalCustomize">完成裝扮</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ACHIEVEMENT TROPHY CABINET ==================== -->
+  <div id="modalTrophy" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="trophyModalTitle">🏆 個人成就獎盃櫃</h3>
+        <button class="modal-close" type="button" data-close="modalTrophy" aria-label="關閉">✕</button>
+      </div>
+      <div id="trophyModalBody" class="modal-body"></div>
+      <div class="modal-foot">
+        <button class="btn btn-primary" type="button" data-close="modalTrophy">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: APPEARANCE & COVER ==================== -->
+  <div id="modalAppearance" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>🎨 外觀主題與封面設定</h3>
+        <button class="modal-close" type="button" data-close="modalAppearance" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="picker-section">
+          <div class="picker-title-row"><span>全站主題皮膚</span></div>
+          <div id="appearanceThemeList" class="option-row"></div>
+        </div>
+
+        <div class="picker-section">
+          <div class="picker-title-row"><span>季節飄落微動畫與音效風格</span></div>
+          <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.86rem; font-weight:600; cursor:pointer;">
+              <input id="chkParticles" type="checkbox" checked />
+              <span>開啟主題微粒子特效（飄雪／櫻花／星光）</span>
+            </label>
+          </div>
+          <div style="margin-top:6px;">
+            <label class="field-label" for="selectSoundPack">打卡音效風格</label>
+            <select id="selectSoundPack" class="select" style="max-width:260px;">
+              <option value="marimba">🎵 溫潤木琴聲</option>
+              <option value="bubble">🫧 清脆氣泡音</option>
+              <option value="arcade">👾 8-bit 遊戲音效</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="picker-section">
+          <div class="picker-title-row"><span>頂部封面背景圖</span></div>
+          <div class="option-row">
+            <label class="btn btn-soft" style="cursor:pointer;">
+              📷 上傳自訂封面圖
+              <input id="inputCoverFile" type="file" accept="image/*" class="hidden" />
+            </label>
+            <button id="btnOpenCoverPos" class="btn" type="button">📐 調整封面位置</button>
+            <button id="btnResetCoverImg" class="btn" type="button">✨ 還原主題漸層背景</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-primary" type="button" data-close="modalAppearance">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CLASS MANAGEMENT & SETTINGS ==================== -->
+  <div id="modalSettings" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>⚙️ 班級管理與設定</h3>
+        <button class="modal-close" type="button" data-close="modalSettings" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <!-- Board Title -->
+        <div class="picker-section">
+          <div class="picker-title-row"><span>看板名稱</span></div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div>
+              <label class="field-label" for="inputBoardTitle">主標題</label>
+              <input id="inputBoardTitle" type="text" class="input" />
+            </div>
+            <div>
+              <label class="field-label" for="inputBoardSubtitle">副標題</label>
+              <input id="inputBoardSubtitle" type="text" class="input" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Roster Management -->
+        <div class="picker-section">
+          <div class="picker-title-row">
+            <span>👥 學生名單管理（本名顯示於月度總覽，稱號於卡片裝扮設定）</span>
+          </div>
+          <div id="rosterList" style="display:flex; flex-direction:column; gap:8px;"></div>
+          <div style="display:flex; gap:8px; margin-top:6px;">
+            <input id="inputNewStudentName" type="text" class="input" placeholder="輸入新學生姓名..." />
+            <button id="btnAddStudent" class="btn btn-soft" type="button" style="white-space:nowrap;">＋ 新增學生</button>
+          </div>
+        </div>
+
+        <!-- Password Lock -->
+        <div class="picker-section">
+          <div class="picker-title-row">
+            <span>🔒 網站密碼保護</span>
+            <span id="pwdStatusTag" class="unlock-tag">目前未設密碼</span>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <input id="inputSitePassword" type="password" class="input" style="flex:1; min-width:180px;" placeholder="輸入新密碼（留空並按關閉可移除密碼）" />
+            <button id="btnSavePassword" class="btn btn-soft" type="button">設定密碼</button>
+            <button id="btnDisablePassword" class="btn" type="button">關閉密碼</button>
+            <button id="btnLockNow" class="btn" type="button">立即鎖定</button>
+          </div>
+        </div>
+
+        <!-- Data Backup / Demo -->
+        <div class="picker-section">
+          <div class="picker-title-row"><span>💾 資料備份與歷史紀錄匯入</span></div>
+          <div class="option-row">
+            <label class="btn btn-sm btn-soft" style="cursor:pointer;">
+              📥 匯入 CSV 歷史紀錄（合併）
+              <input id="inputImportCsv" type="file" accept=".csv,text/csv" class="hidden" />
+            </label>
+            <button id="btnExportJson" class="btn btn-sm" type="button">⬇️ 匯出備份 (.json)</button>
+            <label class="btn btn-sm" style="cursor:pointer;">
+              ⬆️ 匯入 JSON 還原
+              <input id="inputImportJson" type="file" accept="application/json" class="hidden" />
+            </label>
+            <button id="btnLoadDemo" class="btn btn-sm" type="button">✨ 載入示範資料</button>
+            <button id="btnClearRecords" class="btn btn-sm btn-danger" type="button">🧹 清空打卡紀錄（保留名單）</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button id="btnSaveSettingsMeta" class="btn btn-primary" type="button">儲存設定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Undo / Feedback Toast -->
+  <div id="toastBar" class="toast hidden" role="status">
+    <span id="toastText"></span>
+    <button id="toastAction" class="hidden" type="button"></button>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
