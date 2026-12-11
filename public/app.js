@@ -505,67 +505,137 @@ function ensureStudentDay(dateStr, studentId) {
   return board.records[dateStr][studentId];
 }
 
-function computeStudentStats(studentId) {
-  const allDates = Object.keys(board.records).sort();
-  let totalDone = 0;
-  let totalAssigned = 0;
+function getMonthlySchoolDays(year, monthIndex) {
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+  let count = 0;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dt = new Date(year, monthIndex, d);
+    const iso = formatDateISO(dt);
+    if (iso > LAST_TERM_DATE) break;
+    const dow = dt.getDay();
+    if (dow !== 0 && dow !== 6) count += 1;
+  }
+  return Math.max(1, count);
+}
+
+function getMonthlyStreakTiers(schoolDays) {
+  const base = STREAK_TIERS.filter((t) => t.days < schoolDays);
+  return [...base, { days: schoolDays, icon: '👑', name: '本月全勤冠軍' }];
+}
+
+function computeMonthStreakForStudent(studentId, year, monthIndex) {
+  const prefix = `${year}-${String(monthIndex + 1).padStart(2, '0')}-`;
+  const schoolDays = getMonthlySchoolDays(year, monthIndex);
+  const dates = Object.keys(board.records)
+    .filter((d) => d.startsWith(prefix) && d <= LAST_TERM_DATE)
+    .sort();
+
+  const todayISO = getTodayISO();
+  let monthDone = 0;
+  let monthAssigned = 0;
   let running = 0;
-  let bestStreak = 0;
+  let best = 0;
+  const scheduled = [];
 
-  const todayISO = formatDateISO(new Date());
-  const scheduledStatuses = [];
-
-  for (const d of allDates) {
+  for (const d of dates) {
     const rec = board.records[d]?.[studentId];
-    if (!rec) continue;
-    if (rec.exempt) continue;
+    if (!rec || rec.exempt) continue;
     const items = rec.items || [];
-    if (items.length === 0) continue;
+    if (!items.length) continue;
 
     const done = items.filter((i) => i.done).length;
-    totalDone += done;
-    totalAssigned += items.length;
+    monthDone += done;
+    monthAssigned += items.length;
     const isFull = done === items.length;
-    scheduledStatuses.push({ date: d, isFull });
+    scheduled.push({ date: d, isFull });
 
     if (isFull) {
-      running += 1;
-      if (running > bestStreak) bestStreak = running;
+      running = Math.min(schoolDays, running + 1);
+      if (running > best) best = running;
     } else {
       running = 0;
     }
   }
 
-  // Current streak: count backwards from latest scheduled date (ignore today if still in progress)
-  let currentStreak = 0;
-  for (let i = scheduledStatuses.length - 1; i >= 0; i--) {
-    const entry = scheduledStatuses[i];
+  let current = 0;
+  for (let i = scheduled.length - 1; i >= 0; i--) {
+    const entry = scheduled[i];
     if (entry.isFull) {
-      currentStreak += 1;
-    } else if (entry.date === todayISO && i === scheduledStatuses.length - 1) {
-      // Today is still ongoing, keep counting streak up through previous scheduled day
+      current = Math.min(schoolDays, current + 1);
+    } else if (entry.date === todayISO && i === scheduled.length - 1) {
       continue;
     } else {
       break;
     }
   }
 
-  if (currentStreak > bestStreak) bestStreak = currentStreak;
-
-  const unlocks = {
-    stamps: totalDone >= 20,
-    textureAndStickers: bestStreak >= 5,
-    border: bestStreak >= 10,
-    avatarFrame: bestStreak >= 20,
+  if (current > best) best = current;
+  return {
+    schoolDays,
+    monthDone,
+    monthAssigned,
+    currentStreak: current,
+    bestStreak: best,
+    fullMonthAchieved: best >= schoolDays,
   };
-
-  return { totalDone, totalAssigned, currentStreak, bestStreak, unlocks };
 }
 
-function getTierForDays(days) {
+function computeStudentStats(studentId, refDateStr = ui.viewDate) {
+  const [ry, rm] = (refDateStr || getMaxEditableDate()).split('-').map(Number);
+  const viewMonth = computeMonthStreakForStudent(studentId, ry, rm - 1);
+
+  // Across all recorded months: compute cumulative totals and best single-month streak for permanent decoration unlocks
+  let totalDone = 0;
+  let totalAssigned = 0;
+  const monthKeys = new Set();
+  for (const [d, dayMap] of Object.entries(board.records)) {
+    if (d > LAST_TERM_DATE) continue;
+    monthKeys.add(d.slice(0, 7));
+    const rec = dayMap?.[studentId];
+    if (!rec || rec.exempt) continue;
+    const items = rec.items || [];
+    totalAssigned += items.length;
+    totalDone += items.filter((i) => i.done).length;
+  }
+
+  let bestMonthlyStreakEver = viewMonth.bestStreak;
+  let everHitFullMonth = viewMonth.fullMonthAchieved;
+  for (const mk of monthKeys) {
+    const [y, m] = mk.split('-').map(Number);
+    if (!y || !m) continue;
+    const ms = computeMonthStreakForStudent(studentId, y, m - 1);
+    if (ms.bestStreak > bestMonthlyStreakEver) bestMonthlyStreakEver = ms.bestStreak;
+    if (ms.fullMonthAchieved) everHitFullMonth = true;
+  }
+
+  const avatarFrameReq = Math.min(20, viewMonth.schoolDays);
+  const unlocks = {
+    stamps: totalDone >= 20,
+    textureAndStickers: bestMonthlyStreakEver >= 5,
+    border: bestMonthlyStreakEver >= 10,
+    avatarFrame: bestMonthlyStreakEver >= 20 || everHitFullMonth,
+  };
+
+  return {
+    totalDone,
+    totalAssigned,
+    monthDone: viewMonth.monthDone,
+    monthAssigned: viewMonth.monthAssigned,
+    currentStreak: viewMonth.currentStreak,
+    bestStreak: viewMonth.bestStreak,
+    bestMonthlyStreakEver,
+    schoolDays: viewMonth.schoolDays,
+    avatarFrameReq,
+    monthLabel: `${ry} 年 ${rm} 月`,
+    tiers: getMonthlyStreakTiers(viewMonth.schoolDays),
+    unlocks,
+  };
+}
+
+function getTierForDays(days, tiers = STREAK_TIERS) {
   let earned = null;
-  let next = STREAK_TIERS[0];
-  for (const t of STREAK_TIERS) {
+  let next = tiers[0] || null;
+  for (const t of tiers) {
     if (days >= t.days) {
       earned = t;
     } else {
@@ -573,7 +643,7 @@ function getTierForDays(days) {
       break;
     }
   }
-  if (earned && earned.days === STREAK_TIERS[STREAK_TIERS.length - 1].days) {
+  if (earned && tiers.length && earned.days === tiers[tiers.length - 1].days) {
     next = null;
   }
   return { earned, next };
@@ -1229,12 +1299,12 @@ function renderDailyView() {
     const border = BORDERS.find((b) => b.id === (stats.unlocks.border ? stu.borderId : 'none')) || BORDERS[0];
     const stickers = stats.unlocks.textureAndStickers ? (stu.stickers || []).slice(0, 3) : [];
 
-    const { earned } = getTierForDays(stats.currentStreak || stats.bestStreak);
+    const { earned } = getTierForDays(stats.currentStreak || stats.bestStreak, stats.tiers);
     const badgeLabel = stats.currentStreak >= 2 && earned
-      ? `${earned.icon} ${earned.name}・${stats.currentStreak} 天`
+      ? `${earned.icon} ${earned.name}・本月 ${stats.currentStreak} 天`
       : stats.bestStreak >= 2 && earned
-      ? `${earned.icon} 最高 ${stats.bestStreak} 天`
-      : '🏆 查看成就獎盃櫃';
+      ? `${earned.icon} 本月最高 ${stats.bestStreak} 天`
+      : '🏆 查看本月成就';
 
     const pctToday = totalToday ? Math.round((doneToday / totalToday) * 100) : 0;
 
@@ -1488,7 +1558,7 @@ function renderCustomizeModal() {
   document.getElementById('customModalAvatar').innerHTML = renderAvatarHtml(stu, u, 48, true);
   document.getElementById('customModalTitle').textContent = `裝扮「${stu.name}」的專屬卡片`;
   document.getElementById('customModalSubtitle').textContent =
-    `累積完成 ${stats.totalDone} 次 · 目前連續 ${stats.currentStreak} 天 · 歷史最高 ${stats.bestStreak} 天`;
+    `累積完成 ${stats.totalDone} 次 · 本月連續 ${stats.currentStreak}/${stats.schoolDays} 天 · 單月最高 ${stats.bestMonthlyStreakEver} 天`;
 
   const avMode = stu.avatarMode || 'none';
   const avatarPicker =
@@ -1563,7 +1633,7 @@ function renderCustomizeModal() {
     <div class="picker-section">
       <div class="picker-title-row">
         <span>🧶 卡片底紋材質</span>
-        <span class="unlock-tag ${u.textureAndStickers ? 'unlocked' : ''}">${u.textureAndStickers ? '🔓 已解鎖' : `🔒 連續 5 天解鎖（還差 ${Math.max(0, 5 - stats.bestStreak)} 天）`}</span>
+        <span class="unlock-tag ${u.textureAndStickers ? 'unlocked' : ''}">${u.textureAndStickers ? '🔓 已解鎖' : `🔒 單月連續 5 天解鎖（還差 ${Math.max(0, 5 - stats.bestMonthlyStreakEver)} 天）`}</span>
       </div>
       <div class="option-row">${TEXTURES.map((tx) => {
         const ok = tx.free || u.textureAndStickers;
@@ -1575,7 +1645,7 @@ function renderCustomizeModal() {
     <div class="picker-section">
       <div class="picker-title-row">
         <span>✨ 卡片角落貼紙（可挑 1～3 張）</span>
-        <span class="unlock-tag ${u.textureAndStickers ? 'unlocked' : ''}">${u.textureAndStickers ? `🔓 已選 ${(stu.stickers || []).length} / 3 張` : `🔒 連續 5 天解鎖（還差 ${Math.max(0, 5 - stats.bestStreak)} 天）`}</span>
+        <span class="unlock-tag ${u.textureAndStickers ? 'unlocked' : ''}">${u.textureAndStickers ? `🔓 已選 ${(stu.stickers || []).length} / 3 張` : `🔒 單月連續 5 天解鎖（還差 ${Math.max(0, 5 - stats.bestMonthlyStreakEver)} 天）`}</span>
       </div>
       <div class="option-row">${STICKERS.map((sk) => {
         const ok = u.textureAndStickers;
@@ -1587,7 +1657,7 @@ function renderCustomizeModal() {
     <div class="picker-section">
       <div class="picker-title-row">
         <span>🌟 流光漸層／星塵邊框</span>
-        <span class="unlock-tag ${u.border ? 'unlocked' : ''}">${u.border ? '🔓 已解鎖' : `🔒 連續 10 天解鎖（還差 ${Math.max(0, 10 - stats.bestStreak)} 天）`}</span>
+        <span class="unlock-tag ${u.border ? 'unlocked' : ''}">${u.border ? '🔓 已解鎖' : `🔒 單月連續 10 天解鎖（還差 ${Math.max(0, 10 - stats.bestMonthlyStreakEver)} 天）`}</span>
       </div>
       <div class="option-row">${BORDERS.map((b) => {
         const ok = b.free || u.border;
@@ -1599,7 +1669,7 @@ function renderCustomizeModal() {
     <div class="picker-section">
       <div class="picker-title-row">
         <span>👑 限定頭像框</span>
-        <span class="unlock-tag ${u.avatarFrame ? 'unlocked' : ''}">${u.avatarFrame ? '🔓 已解鎖' : `🔒 連續 20 天解鎖（還差 ${Math.max(0, 20 - stats.bestStreak)} 天）`}</span>
+        <span class="unlock-tag ${u.avatarFrame ? 'unlocked' : ''}">${u.avatarFrame ? '🔓 已解鎖' : `🔒 單月連續 ${stats.avatarFrameReq} 天或當月全勤解鎖（還差 ${Math.max(0, stats.avatarFrameReq - stats.bestMonthlyStreakEver)} 天）`}</span>
       </div>
       <div class="option-row">${AVATAR_FRAMES.map((f) => {
         const ok = f.free || u.avatarFrame;
@@ -1623,58 +1693,65 @@ function renderCustomizeModal() {
 function openTrophyModal(studentId = null) {
   const titleEl = document.getElementById('trophyModalTitle');
   const bodyEl = document.getElementById('trophyModalBody');
+  const [vy, vm] = ui.viewDate.split('-').map(Number);
+  const viewSchoolDays = getMonthlySchoolDays(vy, vm - 1);
+  const viewTiers = getMonthlyStreakTiers(viewSchoolDays);
+  const viewMonthLabel = `${vy} 年 ${vm} 月`;
 
   if (!studentId) {
-    titleEl.textContent = '🏆 連續達成徽章一覽（9 階段）';
+    titleEl.textContent = `🏆 ${viewMonthLabel} 連續達成徽章（共 ${viewTiers.length} 階）`;
     bodyEl.innerHTML = `
       <p style="margin:0; font-size:0.86rem; color:var(--text-muted);">
-        計算規則：凡有安排任務且非免計的日子，當日全部完成即累計連續 1 天；免計日自動跳過不中斷。達成門檻後對應的個人化裝飾即永久解鎖！
+        計算規則：<strong>徽章每月 1 日重新計算</strong>，上限為當月上課天數（${viewMonthLabel} 共 <strong>${viewSchoolDays} 個上課日</strong>）。凡有安排任務且非免計的日子，當日全部完成即累計 1 天；免計日自動跳過不中斷。已解鎖的個人化裝飾會永久保留！
       </p>
       <div class="trophy-grid">
-        ${STREAK_TIERS.map(
-          (t) => `<div class="trophy-card earned"><div class="trophy-icon">${t.icon}</div><div style="font-weight:800;font-size:0.86rem;">${t.name}</div><div style="font-size:0.76rem;color:var(--text-muted);">連續 ${t.days} 天</div></div>`
+        ${viewTiers.map(
+          (t) => `<div class="trophy-card earned"><div class="trophy-icon">${t.icon}</div><div style="font-weight:800;font-size:0.86rem;">${t.name}</div><div style="font-size:0.76rem;color:var(--text-muted);">本月連續 ${t.days} 天</div></div>`
         ).join('')}
       </div>
     `;
   } else {
     const stu = board.students.find((s) => s.id === studentId);
     if (!stu) return;
-    const stats = computeStudentStats(stu.id);
-    const { next } = getTierForDays(stats.currentStreak);
+    const stats = computeStudentStats(stu.id, ui.viewDate);
+    const { next } = getTierForDays(stats.currentStreak, stats.tiers);
     const pctNext = next ? Math.min(100, Math.round((stats.currentStreak / next.days) * 100)) : 100;
 
-    titleEl.textContent = `🏆 ${stu.name} 的成就獎盃櫃`;
+    titleEl.textContent = `🏆 ${stu.name} 的 ${stats.monthLabel} 成就獎盃櫃`;
     bodyEl.innerHTML = `
+      <p style="margin:0; font-size:0.82rem; color:var(--text-muted);">
+        📅 徽章每月 1 日刷新，${stats.monthLabel} 最多可累積 <strong>${stats.schoolDays} 個上課日</strong>。
+      </p>
       <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; text-align:center;">
         <div style="padding:12px; border-radius:14px; background:var(--surface-soft);">
-          <div style="font-size:0.76rem; color:var(--text-muted);">目前連續</div>
-          <div style="font-size:1.35rem; font-weight:800; color:var(--accent);">${stats.currentStreak} 天</div>
+          <div style="font-size:0.76rem; color:var(--text-muted);">本月目前連續</div>
+          <div style="font-size:1.3rem; font-weight:800; color:var(--accent);">${stats.currentStreak} / ${stats.schoolDays} 天</div>
         </div>
         <div style="padding:12px; border-radius:14px; background:var(--surface-soft);">
-          <div style="font-size:0.76rem; color:var(--text-muted);">歷史最高</div>
-          <div style="font-size:1.35rem; font-weight:800;">${stats.bestStreak} 天</div>
+          <div style="font-size:0.76rem; color:var(--text-muted);">本月最高連續</div>
+          <div style="font-size:1.3rem; font-weight:800;">${stats.bestStreak} 天</div>
         </div>
         <div style="padding:12px; border-radius:14px; background:var(--surface-soft);">
-          <div style="font-size:0.76rem; color:var(--text-muted);">累積打卡</div>
-          <div style="font-size:1.35rem; font-weight:800;">${stats.totalDone} 次</div>
+          <div style="font-size:0.76rem; color:var(--text-muted);">本月完成次數</div>
+          <div style="font-size:1.3rem; font-weight:800;">${stats.monthDone} 次</div>
         </div>
       </div>
 
       <div style="padding:12px 14px; border-radius:14px; background:var(--surface-soft);">
         <div style="font-size:0.84rem; font-weight:700; margin-bottom:6px;">
-          ${next ? `距離下一個徽章「${next.icon} ${next.name}（${next.days} 天）」還差 ${next.days - stats.currentStreak} 天` : '🎉 已經征服最高 50 天「習慣大師」成就！'}
+          ${next ? `距離下一個本月徽章「${next.icon} ${next.name}（${next.days} 天）」還差 ${next.days - stats.currentStreak} 天` : `🎉 太棒了！已經征服 ${stats.monthLabel} 全勤冠軍（${stats.schoolDays} 天）！`}
         </div>
         <div class="linear-track"><div class="linear-fill" style="width:${pctNext}%;"></div></div>
       </div>
 
       <div class="trophy-grid">
-        ${STREAK_TIERS.map((t) => {
+        ${stats.tiers.map((t) => {
           const earned = stats.bestStreak >= t.days;
           return `
             <div class="trophy-card ${earned ? 'earned' : 'locked'}">
               <div class="trophy-icon">${earned ? t.icon : '🔒'}</div>
               <div style="font-weight:800; font-size:0.84rem;">${t.name}</div>
-              <div style="font-size:0.74rem; color:var(--text-muted);">${earned ? '已解鎖' : `連續 ${t.days} 天`}</div>
+              <div style="font-size:0.74rem; color:var(--text-muted);">${earned ? '本月已獲得' : `連續 ${t.days} 天`}</div>
             </div>
           `;
         }).join('')}

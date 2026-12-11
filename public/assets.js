@@ -134,8 +134,6 @@ export const STREAK_TIERS = [
   { days: 10, icon: '🏆', name: '自律達人' },
   { days: 15, icon: '🚀', name: '習慣高手' },
   { days: 20, icon: '💎', name: '毅力之星' },
-  { days: 30, icon: '👑', name: '自律冠軍' },
-  { days: 50, icon: '🏅', name: '習慣大師' },
 ];
 
 export const HABIT_CATEGORIES = [
