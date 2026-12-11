@@ -26,9 +26,16 @@ import {
 const LOCAL_KEY = 'g5_habit_board_v2';
 const LOCAL_PWD_KEY = 'g5_habit_board_pwd_v2';
 const LOCAL_PWD_HASH_KEY = 'g5_habit_board_pwd_hash_v2';
+const CLOUD_PWD_SESSION_KEY = 'g5_cloud_pwd_v1';
 const LAST_TERM_DATE = '2027-01-21'; // 民國 116 年 1 月 21 日為最後一天
 const LAST_TERM_LABEL = '116年1月21日';
 const NOON_LOCKED_TASK = '準時刷牙'; // 每天中午 12:00 後才開放打卡
+
+// Supabase Cloud Realtime Sync (Publishable key only; private data stays in password-gated vault)
+const SUPABASE_CONFIG = {
+  url: 'https://wzqfrfbzxvshvudxvjxt.supabase.co',
+  publishableKey: 'sb_publishable_ykJQvys2ALl_qmlN3eNEQQ_Ok-U6d15',
+};
 
 function isNoonTaskLocked(taskTitle, dateStr) {
   if (String(taskTitle || '').trim() !== NOON_LOCKED_TASK) return false;
@@ -78,6 +85,11 @@ const initDate = getMaxEditableDate();
 const [initY, initM] = initDate.split('-').map(Number);
 
 const ui = {
+  cloudMode: Boolean(SUPABASE_CONFIG.url && SUPABASE_CONFIG.publishableKey),
+  cloudVersion: 0,
+  cloudSaving: false,
+  cloudChannel: null,
+  cloudPollTimer: null,
   serverMode: false,
   authEnabled: false,
   activeTab: 'daily',
@@ -211,47 +223,146 @@ function launchConfetti(x, y, count = 24) {
   }
 }
 
-// ---------- Web Crypto Helpers (for encrypted static GitHub Pages bundle) ----------
-let encryptedBundleCache = null;
-
-function b64ToBytes(b64) {
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes;
+// ---------- Supabase Cloud Realtime Sync Layer ----------
+function getCloudHeaders() {
+  return {
+    apikey: SUPABASE_CONFIG.publishableKey,
+    'Content-Type': 'application/json',
+  };
 }
 
-async function sha256Hex(text) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(buf))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+function getSessionCloudPwd() {
+  return sessionStorage.getItem(CLOUD_PWD_SESSION_KEY) || '';
 }
 
-async function decryptEncryptedBundle(bundle, password) {
-  const salt = b64ToBytes(bundle.salt);
-  const iv = b64ToBytes(bundle.iv);
-  const cipherAndTag = b64ToBytes(bundle.data);
-  const baseKey = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(password),
-    'PBKDF2',
-    false,
-    ['deriveKey']
-  );
-  const aesKey = await crypto.subtle.deriveKey(
-    { name: 'PBKDF2', salt, iterations: bundle.iterations || 120000, hash: 'SHA-256' },
-    baseKey,
-    { name: 'AES-GCM', length: 256 },
-    false,
-    ['decrypt']
-  );
-  const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, aesKey, cipherAndTag);
-  return JSON.parse(new TextDecoder().decode(plainBuf));
+async function cloudRpc(fnName, body) {
+  const res = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/rpc/${fnName}`, {
+    method: 'POST',
+    headers: getCloudHeaders(),
+    body: JSON.stringify(body),
+  });
+  let json = null;
+  try {
+    json = await res.json();
+  } catch {
+    json = null;
+  }
+  return { ok: res.ok, status: res.status, json };
+}
+
+async function fetchLatestFromCloud(silent = true) {
+  const pwd = getSessionCloudPwd();
+  if (!pwd || ui.cloudSaving) return false;
+  try {
+    const res = await cloudRpc('get_habit_board', { p_password: pwd });
+    if (res.status === 401 || res.status === 403) {
+      stopCloudRealtime();
+      sessionStorage.removeItem(CLOUD_PWD_SESSION_KEY);
+      showAuthGate();
+      return false;
+    }
+    if (!res.ok || !res.json?.ok || !res.json?.data) return false;
+    const remoteVer = Number(res.json.version || 0);
+    if (!silent || remoteVer > ui.cloudVersion || !board) {
+      ui.cloudVersion = remoteVer;
+      board = res.json.data;
+      // Avoid interrupting typing inside an active text input
+      const activeTag = document.activeElement?.tagName;
+      const editingText = activeTag === 'INPUT' && document.activeElement.type === 'text';
+      if (!editingText) {
+        renderAll();
+      }
+      setSyncStatus('雲端即時同步已連線');
+    }
+    return true;
+  } catch {
+    setSyncStatus('雲端連線重試中...', true);
+    return false;
+  }
+}
+
+async function checkCloudPulse() {
+  if (!ui.cloudMode || !getSessionCloudPwd() || ui.cloudSaving || document.hidden) return;
+  try {
+    const res = await fetch(
+      `${SUPABASE_CONFIG.url}/rest/v1/habit_board_pulse?id=eq.main&select=version`,
+      { headers: { apikey: SUPABASE_CONFIG.publishableKey }, cache: 'no-store' }
+    );
+    if (!res.ok) return;
+    const rows = await res.json();
+    const remoteVer = Number(rows?.[0]?.version || 0);
+    if (remoteVer > ui.cloudVersion) {
+      await fetchLatestFromCloud(true);
+    }
+  } catch {
+    // Transient network hiccup; next tick retries
+  }
+}
+
+async function startCloudRealtime() {
+  stopCloudRealtime();
+  if (!ui.cloudMode || !getSessionCloudPwd()) return;
+
+  // Lightweight REST pulse fallback (works even behind strict school Wi-Fi firewalls)
+  ui.cloudPollTimer = setInterval(checkCloudPulse, 3500);
+
+  // Sub-second WebSocket push via Supabase Realtime (best-effort)
+  try {
+    const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+    const sb = mod.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.publishableKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    ui.cloudChannel = sb
+      .channel('habit-board-pulse-live')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'habit_board_pulse', filter: 'id=eq.main' },
+        async (payload) => {
+          const remoteVer = Number(payload?.new?.version || 0);
+          if (remoteVer > ui.cloudVersion && !ui.cloudSaving) {
+            await fetchLatestFromCloud(true);
+          }
+        }
+      )
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          setSyncStatus('雲端即時同步已連線（即時推播）');
+        }
+      });
+  } catch {
+    setSyncStatus('雲端即時同步已連線');
+  }
+}
+
+function stopCloudRealtime() {
+  if (ui.cloudPollTimer) {
+    clearInterval(ui.cloudPollTimer);
+    ui.cloudPollTimer = null;
+  }
+  if (ui.cloudChannel) {
+    try {
+      ui.cloudChannel.unsubscribe();
+    } catch {
+      // ignore
+    }
+    ui.cloudChannel = null;
+  }
 }
 
 // ---------- Persistence ----------
 async function detectServerAndAuth() {
+  if (ui.cloudMode) {
+    ui.authEnabled = true;
+    const savedPwd = getSessionCloudPwd();
+    if (!savedPwd) return false;
+    const ok = await fetchLatestFromCloud(false);
+    if (ok) {
+      startCloudRealtime();
+      return true;
+    }
+    return false;
+  }
+
   try {
     const res = await fetch('/api/health', { cache: 'no-store' });
     const ct = res.headers.get('content-type') || '';
@@ -269,29 +380,27 @@ async function detectServerAndAuth() {
     ui.serverMode = false;
   }
 
-  // Static hosting (GitHub Pages): check for encrypted bundle first
-  try {
-    const encRes = await fetch('./initial-data.enc.json', { cache: 'no-store' });
-    const encCt = encRes.headers.get('content-type') || '';
-    if (encRes.ok && (encCt.includes('application/json') || encCt.includes('text/plain'))) {
-      encryptedBundleCache = await encRes.json();
-    }
-  } catch {
-    encryptedBundleCache = null;
-  }
-
   const localPwdHash = localStorage.getItem(LOCAL_PWD_HASH_KEY);
   const localPwdLegacy = localStorage.getItem(LOCAL_PWD_KEY);
-  const hasStaticLock = Boolean(localPwdHash || localPwdLegacy || encryptedBundleCache);
-  ui.authEnabled = hasStaticLock;
+  ui.authEnabled = Boolean(localPwdHash || localPwdLegacy);
 
-  if (hasStaticLock && sessionStorage.getItem('g5_local_unlocked') !== '1') {
+  if (ui.authEnabled && sessionStorage.getItem('g5_local_unlocked') !== '1') {
     return false;
   }
   return true;
 }
 
 async function loadBoardData() {
+  if (ui.cloudMode) {
+    if (board) {
+      setSyncStatus('雲端即時同步已連線');
+      return true;
+    }
+    const ok = await fetchLatestFromCloud(false);
+    if (ok) startCloudRealtime();
+    return ok;
+  }
+
   if (ui.serverMode) {
     const res = await fetch('/api/state', { cache: 'no-store' });
     if (res.status === 401) {
@@ -309,36 +418,59 @@ async function loadBoardData() {
     return true;
   }
 
-  // Static hosting (GitHub Pages): load saved localStorage (populated on unlock)
   try {
     const raw = localStorage.getItem(LOCAL_KEY);
-    if (raw) {
-      board = JSON.parse(raw);
-    } else if (!encryptedBundleCache) {
-      board = createDemoBoardData();
-    } else {
-      // Encrypted bundle present but not yet decrypted into localStorage
-      sessionStorage.removeItem('g5_local_unlocked');
-      showAuthGate();
-      return false;
-    }
+    board = raw ? JSON.parse(raw) : createDemoBoardData();
   } catch {
     board = createDemoBoardData();
   }
   localStorage.setItem(LOCAL_KEY, JSON.stringify(board));
-  setSyncStatus('網頁本機儲存已就緒（變更儲存在此裝置瀏覽器）');
+  setSyncStatus('本機瀏覽器儲存已就緒');
   return true;
 }
 
 function scheduleSave() {
-  setSyncStatus('同步儲存中...', true);
+  setSyncStatus('雲端同步儲存中...', true);
   clearTimeout(ui.saveTimer);
-  ui.saveTimer = setTimeout(persistNow, 260);
+  ui.saveTimer = setTimeout(() => persistNow(false), 220);
 }
 
 async function persistNow(replaceAll = false) {
   if (!board) return;
   board.updatedAt = new Date().toISOString();
+
+  if (ui.cloudMode) {
+    const pwd = getSessionCloudPwd();
+    if (!pwd) {
+      showAuthGate();
+      return;
+    }
+    ui.cloudSaving = true;
+    setSyncStatus('雲端同步中...', true);
+    try {
+      const res = await cloudRpc('save_habit_board', {
+        p_password: pwd,
+        p_board_data: board,
+        p_replace_all: Boolean(replaceAll),
+      });
+      if (res.ok && res.json?.ok) {
+        ui.cloudVersion = Number(res.json.version || ui.cloudVersion + 1);
+        setSyncStatus('雲端紀錄已即時同步');
+      } else if (res.status === 401 || res.status === 403) {
+        stopCloudRealtime();
+        sessionStorage.removeItem(CLOUD_PWD_SESSION_KEY);
+        showAuthGate();
+      } else {
+        setSyncStatus('雲端同步失敗，請稍後重試', true);
+      }
+    } catch {
+      setSyncStatus('網路中斷，暫無法同步雲端', true);
+    } finally {
+      ui.cloudSaving = false;
+    }
+    return;
+  }
+
   if (ui.serverMode) {
     try {
       const payload = replaceAll ? { ...board, _replaceAll: true } : board;
@@ -1804,6 +1936,21 @@ function bindEvents() {
     const err = document.getElementById('authError');
     err.textContent = '';
 
+    if (ui.cloudMode) {
+      const res = await cloudRpc('get_habit_board', { p_password: pwd });
+      if (!res.ok || !res.json?.ok || !res.json?.data) {
+        err.textContent = '密碼不正確，請再試一次。';
+        return;
+      }
+      sessionStorage.setItem(CLOUD_PWD_SESSION_KEY, pwd);
+      board = res.json.data;
+      ui.cloudVersion = Number(res.json.version || 0);
+      hideAuthGate();
+      renderAll();
+      startCloudRealtime();
+      return;
+    }
+
     if (ui.serverMode) {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
@@ -1816,31 +1963,10 @@ function bindEvents() {
         return;
       }
     } else {
-      const customHash = localStorage.getItem(LOCAL_PWD_HASH_KEY);
       const customLegacy = localStorage.getItem(LOCAL_PWD_KEY);
-      const hasSavedBoard = Boolean(localStorage.getItem(LOCAL_KEY));
-
-      if (customHash) {
-        const attemptHash = await sha256Hex(pwd);
-        if (attemptHash !== customHash) {
-          err.textContent = '密碼不正確，請再試一次。';
-          return;
-        }
-      } else if (customLegacy) {
-        if (pwd !== customLegacy) {
-          err.textContent = '密碼不正確，請再試一次。';
-          return;
-        }
-      } else if (encryptedBundleCache) {
-        try {
-          const decrypted = await decryptEncryptedBundle(encryptedBundleCache, pwd);
-          if (!hasSavedBoard) {
-            localStorage.setItem(LOCAL_KEY, JSON.stringify(decrypted));
-          }
-        } catch {
-          err.textContent = '密碼不正確，請再試一次。';
-          return;
-        }
+      if (customLegacy && pwd !== customLegacy) {
+        err.textContent = '密碼不正確，請再試一次。';
+        return;
       }
       sessionStorage.setItem('g5_local_unlocked', '1');
     }
@@ -2338,8 +2464,24 @@ function bindEvents() {
   // Password configuration
   document.getElementById('btnSavePassword').addEventListener('click', async () => {
     const pwd = document.getElementById('inputSitePassword').value.trim();
-    if (!pwd) {
-      showToast('請先輸入要設定的密碼');
+    if (!pwd || pwd.length < 4) {
+      showToast('請輸入至少 4 碼的新密碼');
+      return;
+    }
+    if (ui.cloudMode) {
+      const oldPwd = getSessionCloudPwd();
+      const res = await cloudRpc('change_habit_board_password', {
+        p_old_password: oldPwd,
+        p_new_password: pwd,
+      });
+      if (!res.ok || !res.json?.ok) {
+        showToast('更新雲端密碼失敗，請稍後再試');
+        return;
+      }
+      sessionStorage.setItem(CLOUD_PWD_SESSION_KEY, pwd);
+      document.getElementById('inputSitePassword').value = '';
+      updatePwdStatusUI();
+      showToast('🔒 雲端密碼已更新（所有裝置立即生效）');
       return;
     }
     if (ui.serverMode) {
@@ -2350,8 +2492,7 @@ function bindEvents() {
       });
       if (!res.ok) return showToast('密碼設定失敗');
     } else {
-      localStorage.setItem(LOCAL_PWD_HASH_KEY, await sha256Hex(pwd));
-      localStorage.removeItem(LOCAL_PWD_KEY);
+      localStorage.setItem(LOCAL_PWD_KEY, pwd);
       sessionStorage.setItem('g5_local_unlocked', '1');
     }
     ui.authEnabled = true;
@@ -2361,6 +2502,10 @@ function bindEvents() {
   });
 
   document.getElementById('btnDisablePassword').addEventListener('click', async () => {
+    if (ui.cloudMode) {
+      showToast('為保護全班雲端資料安全，雲端模式需保持密碼保護（可隨時更換新密碼）');
+      return;
+    }
     if (ui.serverMode) {
       await fetch('/api/auth/configure', {
         method: 'POST',
@@ -2368,10 +2513,6 @@ function bindEvents() {
         body: JSON.stringify({ enabled: false, password: '' }),
       });
     } else {
-      if (encryptedBundleCache) {
-        showToast('此靜態版本已啟用內建密碼保護（可改密碼，無法移除預設保護）');
-        return;
-      }
       localStorage.removeItem(LOCAL_PWD_KEY);
       localStorage.removeItem(LOCAL_PWD_HASH_KEY);
       sessionStorage.removeItem('g5_local_unlocked');
@@ -2383,7 +2524,11 @@ function bindEvents() {
 
   document.getElementById('btnLockNow').addEventListener('click', async () => {
     if (!ui.authEnabled) return;
-    if (ui.serverMode) {
+    if (ui.cloudMode) {
+      stopCloudRealtime();
+      sessionStorage.removeItem(CLOUD_PWD_SESSION_KEY);
+      board = null;
+    } else if (ui.serverMode) {
       await fetch('/api/auth/logout', { method: 'POST' });
     } else {
       sessionStorage.removeItem('g5_local_unlocked');
