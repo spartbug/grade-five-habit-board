@@ -149,18 +149,22 @@
         <!-- Right: Class Shared Growth Tree -->
         <div class="tree-panel">
           <div class="tree-top">
-            <div>
+            <div style="flex:1; min-width:210px;">
               <div class="tree-stage-pill">
                 <span>🌳 班級共同成長樹</span>
-                <span id="treeStageBadge">階段 1</span>
+                <span id="treeStageBadge">Lv.1 · 種子發芽</span>
               </div>
               <h2 style="margin:0; font-size:1.05rem;">
                 <span id="treeMonthLabel">本月</span>全班累積：<span id="treeMonthlyTotal" style="color:var(--accent);">0</span> 次打卡
               </h2>
-              <p id="treeNextHint" style="margin:3px 0 0; font-size:0.8rem; color:var(--text-muted);"></p>
+              <div class="tree-level-bar-wrap">
+                <div class="tree-level-track"><div id="treeLevelFill" class="tree-level-fill" style="width:0%;"></div></div>
+                <span id="treeLevelNextText" class="tree-level-next"></span>
+              </div>
+              <p id="treeNextHint" style="margin:4px 0 0; font-size:0.79rem; color:var(--text-muted);"></p>
             </div>
-            <div style="font-size:0.78rem; font-weight:700; padding:4px 10px; border-radius:999px; background:var(--surface); border:1px solid var(--border); color:var(--text-muted);">
-              每 60 次解鎖新配件
+            <div style="font-size:0.76rem; font-weight:700; padding:4px 10px; border-radius:999px; background:var(--surface); border:1px solid var(--border); color:var(--text-muted); white-space:nowrap;">
+              Lv.1–8 · 每60次解鎖配件
             </div>
           </div>
 
@@ -171,7 +175,7 @@
             <div>
               <div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:700; margin-bottom:8px;">
                 <span>解鎖小配件（點選掛上／收納）</span>
-                <span id="treeAccCount" style="color:var(--accent);">0 / 8</span>
+                <span id="treeAccCount" style="color:var(--accent);">0 / 12</span>
               </div>
               <div id="treeAccList" class="tree-acc-list"></div>
             </div>

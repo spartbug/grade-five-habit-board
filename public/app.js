@@ -9,6 +9,7 @@ import {
   STICKERS,
   BORDERS,
   AVATAR_FRAMES,
+  TREE_LEVELS,
   TREE_ACCESSORIES,
   STREAK_TIERS,
   HABIT_CATEGORIES,
@@ -763,19 +764,32 @@ function renderGrowthTree() {
   document.getElementById('treeMonthLabel').textContent = `${vm}月`;
   document.getElementById('treeMonthlyTotal').textContent = total;
 
-  let stage = 1;
-  let stageName = '階段 1 · 種子發芽';
-  if (total >= 420)      { stage = 5; stageName = '階段 5 · 奇蹟星光巨樹'; }
-  else if (total >= 300) { stage = 4; stageName = '階段 4 · 繁花盛開'; }
-  else if (total >= 180) { stage = 3; stageName = '階段 3 · 茁壯大樹'; }
-  else if (total >= 60)  { stage = 2; stageName = '階段 2 · 嫩芽小樹'; }
+  // Determine Tree Level (Lv.1 ~ Lv.8)
+  let curLvl = TREE_LEVELS[0];
+  let nextLvl = TREE_LEVELS[1] || null;
+  for (let i = 0; i < TREE_LEVELS.length; i++) {
+    if (total >= TREE_LEVELS[i].min) {
+      curLvl = TREE_LEVELS[i];
+      nextLvl = TREE_LEVELS[i + 1] || null;
+    } else {
+      break;
+    }
+  }
+  const stage = curLvl.level;
+  document.getElementById('treeStageBadge').textContent = `Lv.${curLvl.level} ${curLvl.icon} ${curLvl.name}`;
 
-  document.getElementById('treeStageBadge').textContent = stageName;
+  const lvlPct = nextLvl
+    ? Math.max(0, Math.min(100, Math.round(((total - curLvl.min) / (nextLvl.min - curLvl.min)) * 100)))
+    : 100;
+  document.getElementById('treeLevelFill').style.width = `${lvlPct}%`;
+  document.getElementById('treeLevelNextText').textContent = nextLvl
+    ? `距 Lv.${nextLvl.level} 還差 ${nextLvl.min - total} 次`
+    : '👑 已達最高等級 Lv.8！';
 
   const nextAcc = TREE_ACCESSORIES.find((a) => total < a.threshold);
   document.getElementById('treeNextHint').textContent = nextAcc
-    ? `距離解鎖「${nextAcc.icon} ${nextAcc.name}」還差 ${nextAcc.threshold - total} 次`
-    : '🎉 本月所有班級樹配件已全部解鎖！';
+    ? `下一個配件：${nextAcc.icon} ${nextAcc.name}（還差 ${nextAcc.threshold - total} 次）`
+    : '🎉 本月 12 款班級樹配件已全部解鎖！';
 
   const theme = board.settings.theme;
   const isNight = theme === 'starry' || theme === 'halloween';
@@ -861,8 +875,8 @@ function renderGrowthTree() {
       </g>
     `;
   } else {
-    // Stages 3, 4, 5: Storybook full canopy tree with sculpted roots, bark lines & hollow
-    const sc = stage === 3 ? 0.94 : stage === 4 ? 1.0 : 1.05;
+    // Levels 3 ~ 8: Full storybook canopy evolving with blossoms (Lv.4), fruits (Lv.5), starlight (Lv.6), rainbow arch (Lv.7), world tree crown aura (Lv.8)
+    const sc = stage === 3 ? 0.93 : stage === 4 ? 0.98 : stage <= 6 ? 1.03 : 1.07;
     trunkSvg = `
       <path d="M134 215 C144 204 148 184 147 132 L173 132 C172 184 177 204 188 215 C177 217 170 214 164 211 C158 216 146 218 134 215 Z" fill="url(#trunkGrad)"/>
       <!-- Left & Right Boughs -->
@@ -872,11 +886,12 @@ function renderGrowthTree() {
       <!-- Bark Highlights & Cozy Tree Hollow -->
       <path d="M153 200 Q155 178 154 154" stroke="#b9875d" stroke-width="2" stroke-linecap="round" opacity="0.45" fill="none"/>
       <path d="M166 202 Q165 182 167 162" stroke="#472814" stroke-width="1.8" stroke-linecap="round" opacity="0.35" fill="none"/>
-      <ellipse cx="160" cy="176" rx="6.5" ry="9" fill="#3f2312"/>
-      <ellipse cx="159" cy="176" rx="4.5" ry="6.8" fill="#261409"/>
-      <path d="M165 171 Q168 176 165 182" stroke="#b9875d" stroke-width="1.4" fill="none" opacity="0.5"/>
+      <ellipse cx="160" cy="176" rx="7" ry="9.5" fill="#3f2312"/>
+      <ellipse cx="159.5" cy="176" rx="5" ry="7.2" fill="#261409"/>
+      <path d="M165.5 171 Q168.5 176 165.5 182" stroke="#b9875d" stroke-width="1.4" fill="none" opacity="0.5"/>
     `;
 
+    // Lv.4+ Blossoms
     const blossomsSvg = stage >= 4
       ? `
         ${drawBlossom(118, 98,  4.2, pal.blossomA)}
@@ -885,18 +900,61 @@ function renderGrowthTree() {
         ${drawBlossom(104, 126, 3.8, pal.blossomB)}
         ${drawBlossom(214, 118, 4.2, pal.blossomA)}
         ${drawBlossom(150, 74,  4.0, pal.blossomB)}
-        ${stage >= 5 ? drawBlossom(182, 128, 3.8, pal.blossomA) + drawBlossom(132, 82, 3.6, pal.blossomB) : ''}
       `
       : '';
 
-    const stage5Aura = stage >= 5
+    // Lv.5+ Lucky Golden-Red Fruits
+    const drawFruit = (cx, cy, color = '#ef4444') => `
+      <g transform="translate(${cx} ${cy})">
+        <path d="M0 -5 Q2 -8 4 -7" stroke="#15803d" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+        <circle cx="0" cy="0" r="5" fill="${color}"/>
+        <circle cx="-1.6" cy="-1.6" r="1.5" fill="#ffffff" opacity="0.55"/>
+      </g>
+    `;
+    const fruitsSvg = stage >= 5
       ? `
-        <circle cx="160" cy="100" r="88" fill="none" stroke="#fde047" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.45" class="tree-glow"/>
+        ${drawFruit(130, 112, '#f43f5e')}
+        ${drawFruit(184, 108, '#fbbf24')}
+        ${drawFruit(152, 92,  '#f43f5e')}
+        ${drawFruit(202, 126, '#fb923c')}
+        ${drawFruit(114, 118, '#fbbf24')}
+      `
+      : '';
+
+    // Lv.6+ Starlight Spirit Halo & Sparkles
+    const starlightAura = stage >= 6
+      ? `
+        <circle cx="160" cy="100" r="88" fill="none" stroke="#fde047" stroke-width="1.6" stroke-dasharray="4 6" opacity="0.5" class="tree-glow"/>
         <g fill="#fef08a" class="tree-glow">
           <path d="M84 68 L86 73 L91 75 L86 77 L84 82 L82 77 L77 75 L82 73 Z"/>
           <path d="M236 62 L237.8 66.5 L242 68 L237.8 69.5 L236 74 L234.2 69.5 L230 68 L234.2 66.5 Z"/>
           <circle cx="102" cy="54" r="2.2"/>
           <circle cx="222" cy="96" r="2"/>
+        </g>
+      `
+      : '';
+
+    // Lv.7+ Pastel Rainbow Arch Behind Canopy
+    const rainbowArch = stage >= 7
+      ? `
+        <g opacity="0.55" fill="none" stroke-linecap="round">
+          <path d="M44 150 A116 116 0 0 1 276 150" stroke="#fb7185" stroke-width="5"/>
+          <path d="M49 150 A111 111 0 0 1 271 150" stroke="#fbbf24" stroke-width="5"/>
+          <path d="M54 150 A106 106 0 0 1 266 150" stroke="#4ade80" stroke-width="5"/>
+          <path d="M59 150 A101 101 0 0 1 261 150" stroke="#38bdf8" stroke-width="5"/>
+          <path d="M64 150 A96 96 0 0 1 256 150"  stroke="#a78bfa" stroke-width="5"/>
+        </g>
+      `
+      : '';
+
+    // Lv.8 Legendary World Tree Outer Celestial Ring
+    const worldTreeRing = stage >= 8
+      ? `
+        <circle cx="160" cy="102" r="98" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="2 7" opacity="0.55" class="tree-glow"/>
+        <circle cx="160" cy="102" r="78" fill="url(#treeHaloGrad)" opacity="0.45"/>
+        <g fill="#fde047" class="tree-glow">
+          <path d="M114 42 L115.6 46 L119.5 47.5 L115.6 49 L114 53 L112.4 49 L108.5 47.5 L112.4 46 Z"/>
+          <path d="M206 42 L207.6 46 L211.5 47.5 L207.6 49 L206 53 L204.4 49 L200.5 47.5 L204.4 46 Z"/>
         </g>
       `
       : '';
@@ -910,8 +968,10 @@ function renderGrowthTree() {
       : '';
 
     canopySvg = `
+      ${rainbowArch}
       <g transform="translate(160 112) scale(${sc}) translate(-160 -112)">
-        ${stage5Aura}
+        ${worldTreeRing}
+        ${starlightAura}
         <!-- Deep Back Shadow Foliage -->
         <circle cx="106" cy="124" r="36" fill="${pal.deep}"/>
         <circle cx="214" cy="122" r="36" fill="${pal.deep}"/>
@@ -941,6 +1001,7 @@ function renderGrowthTree() {
 
         ${snowCaps}
         ${blossomsSvg}
+        ${fruitsSvg}
       </g>
     `;
   }
@@ -1135,6 +1196,80 @@ function renderGrowthTree() {
     `;
   }
 
+  // 9. 540次: 🐿️ 抱松果的小松鼠 (Fluffy Red-Brown Squirrel Perched on Left Bough)
+  if (isOn('squirrel', 540)) {
+    accSvg += `
+      <g transform="translate(124, 134)">
+        <!-- Fluffy Curled Tail -->
+        <path d="M-5 4 C-18 2 -20 -14 -9 -15 C-3 -15 -3 -7 -7 -6" fill="#c2591a"/>
+        <path d="M-7 2 C-14 0 -15 -10 -9 -11" fill="#ea8a46" opacity="0.6"/>
+        <!-- Plump Body & Cream Belly -->
+        <ellipse cx="0" cy="2" rx="7.5" ry="6.5" fill="#d96b27"/>
+        <ellipse cx="3" cy="3" rx="3.8" ry="4.5" fill="#fef3c7"/>
+        <!-- Head & Ear -->
+        <circle cx="3" cy="-5.5" r="5.2" fill="#d96b27"/>
+        <ellipse cx="0.5" cy="-10.5" rx="2" ry="3" fill="#c2591a"/>
+        <circle cx="5" cy="-6.2" r="1.3" fill="#1f2937"/>
+        <circle cx="5.4" cy="-6.6" r="0.45" fill="#ffffff"/>
+        <circle cx="8" cy="-4.5" r="1.1" fill="#78350f"/>
+        <!-- Tiny Acorn in Paws -->
+        <ellipse cx="9" cy="2" rx="3.2" ry="3.6" fill="#a16207"/>
+        <path d="M5.6 0.2 Q9 -2.5 12.4 0.2 Z" fill="#713f12"/>
+      </g>
+    `;
+  }
+
+  // 10. 600次: 🪵 樹下木頭盪鞦韆 (Swaying Wooden Rope Swing Hanging from Left Branch)
+  if (isOn('swing', 600)) {
+    accSvg += `
+      <g transform="translate(78, 128)">
+        <g class="tree-sway" style="animation-delay:0.6s;">
+          <line x1="-8" y1="0" x2="-9" y2="39" stroke="#d4a373" stroke-width="1.5"/>
+          <line x1="8"  y1="0" x2="9"  y2="39" stroke="#d4a373" stroke-width="1.5"/>
+          <rect x="-14" y="38" width="28" height="5.5" rx="2.5" fill="#9c6644" stroke="#7f4f24" stroke-width="1"/>
+          <circle cx="-9" cy="39" r="1.3" fill="#fef3c7"/>
+          <circle cx="9"  cy="39" r="1.3" fill="#fef3c7"/>
+        </g>
+      </g>
+    `;
+  }
+
+  // 11. 660次: 🦉 樹洞裡的貓頭鷹 (Cozy Little Owl Peeking from Center Tree Hollow)
+  if (isOn('owl', 660)) {
+    accSvg += `
+      <g transform="translate(160, 177)">
+        <ellipse cx="0" cy="1" rx="5.2" ry="6.2" fill="#8b5e3c"/>
+        <ellipse cx="0" cy="3" rx="3.5" ry="3.8" fill="#fde68a"/>
+        <!-- Ear Tufts -->
+        <polygon points="-4.5,-4 -3,-7.5 -1,-4.5" fill="#6f4425"/>
+        <polygon points="4.5,-4 3,-7.5 1,-4.5" fill="#6f4425"/>
+        <!-- Big Round Owl Eyes -->
+        <circle cx="-2.2" cy="-1.2" r="2.2" fill="#fef9c3"/>
+        <circle cx="2.2"  cy="-1.2" r="2.2" fill="#fef9c3"/>
+        <circle cx="-2.1" cy="-1.2" r="1.1" fill="#0f172a"/>
+        <circle cx="2.1"  cy="-1.2" r="1.1" fill="#0f172a"/>
+        <circle cx="-2.5" cy="-1.6" r="0.4" fill="#ffffff"/>
+        <circle cx="1.7"  cy="-1.6" r="0.4" fill="#ffffff"/>
+        <polygon points="-1.2,0.8 1.2,0.8 0,2.6" fill="#f59e0b"/>
+      </g>
+    `;
+  }
+
+  // 12. 720次: 🎇 漂浮祈願小天燈 (Warm Floating Wishing Sky Lanterns)
+  if (isOn('lanterns', 720)) {
+    const drawLantern = (x, y, scale, delay) => `
+      <g transform="translate(${x}, ${y}) scale(${scale})">
+        <g class="tree-float" style="animation-delay:${delay}s;">
+          <circle cx="0" cy="2" r="14" fill="#fb923c" opacity="0.22"/>
+          <path d="M-7 -9 Q0 -13 7 -9 L5.5 7 Q0 9.5 -5.5 7 Z" fill="url(#lanternGlow)" stroke="#ea580c" stroke-width="0.9"/>
+          <ellipse cx="0" cy="7.5" rx="4.5" ry="1.8" fill="#fef08a"/>
+          <circle cx="0" cy="5.5" r="2.2" fill="#ffffff" opacity="0.85"/>
+        </g>
+      </g>
+    `;
+    accSvg += drawLantern(44, 42, 0.92, 0) + drawLantern(276, 46, 0.85, 1.5);
+  }
+
   document.getElementById('growthTreeSvg').innerHTML = `
     <defs>
       <radialGradient id="treeHaloGrad" cx="50%" cy="50%" r="50%">
@@ -1155,6 +1290,11 @@ function renderGrowthTree() {
         <stop offset="0%" stop-color="#fbcfe8"/>
         <stop offset="50%" stop-color="#fef08a"/>
         <stop offset="100%" stop-color="#bae6fd"/>
+      </linearGradient>
+      <linearGradient id="lanternGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#fb923c"/>
+        <stop offset="60%" stop-color="#fde047"/>
+        <stop offset="100%" stop-color="#fffbeb"/>
       </linearGradient>
     </defs>
 

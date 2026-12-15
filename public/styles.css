@@ -812,6 +812,37 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   margin-bottom: 5px;
 }
 
+.tree-level-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.tree-level-track {
+  flex: 1;
+  max-width: 190px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.tree-level-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), #f59e0b);
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tree-level-next {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
 .tree-body {
   display: grid;
   grid-template-columns: 0.92fr 1.25fr;
@@ -835,7 +866,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 
 .tree-svg-box svg {
   width: 100%;
-  max-width: 295px;
+  max-width: 300px;
   height: auto;
   filter: drop-shadow(0 8px 18px rgba(15, 23, 42, 0.08));
 }
@@ -848,6 +879,11 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 @keyframes treeFlutter {
   0%, 100% { transform: translateY(0px) rotate(-4deg); }
   50%      { transform: translateY(-4px) rotate(4deg); }
+}
+
+@keyframes treeFloat {
+  0%, 100% { transform: translateY(0px); }
+  50%      { transform: translateY(-5px); }
 }
 
 @keyframes treeGlowPulse {
@@ -867,6 +903,12 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   animation: treeFlutter 3.4s ease-in-out infinite;
 }
 
+.tree-float {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: treeFloat 4.6s ease-in-out infinite;
+}
+
 .tree-glow {
   animation: treeGlowPulse 2.8s ease-in-out infinite;
 }
@@ -874,12 +916,16 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .tree-acc-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
+  gap: 6px;
+  max-height: 245px;
+  overflow-y: auto;
+  padding-right: 3px;
 }
 
 @media (max-width: 480px) {
   .tree-acc-list {
     grid-template-columns: 1fr;
+    max-height: none;
   }
 }
 
@@ -888,10 +934,10 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   flex-direction: column;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 4px;
+  gap: 3px;
   width: 100%;
-  padding: 7px 10px;
-  border-radius: 12px;
+  padding: 6px 9px;
+  border-radius: 11px;
   border: 1px solid var(--border);
   background: var(--surface-soft);
   font-size: 0.78rem;

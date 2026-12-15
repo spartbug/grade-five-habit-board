@@ -115,6 +115,17 @@ export const AVATAR_FRAMES = [
   { id: 'rainbow', name: '彩虹光環', icon: '🌈', free: false },
 ];
 
+export const TREE_LEVELS = [
+  { level: 1, min: 0,   icon: '🌱', name: '種子發芽' },
+  { level: 2, min: 60,  icon: '🌿', name: '嫩芽小樹' },
+  { level: 3, min: 150, icon: '🌳', name: '茁壯大樹' },
+  { level: 4, min: 240, icon: '🌸', name: '繁花盛開' },
+  { level: 5, min: 360, icon: '🍎', name: '碩果累累' },
+  { level: 6, min: 480, icon: '✨', name: '星光靈樹' },
+  { level: 7, min: 600, icon: '🌈', name: '彩虹聖樹' },
+  { level: 8, min: 720, icon: '👑', name: '傳說世界樹' },
+];
+
 export const TREE_ACCESSORIES = [
   { id: 'flowers',   threshold: 60,  icon: '🌼', name: '樹下幸運小花叢' },
   { id: 'bird',      threshold: 120, icon: '🐦', name: '森林知更鳥窩' },
@@ -124,6 +135,10 @@ export const TREE_ACCESSORIES = [
   { id: 'butterfly', threshold: 360, icon: '🦋', name: '飛舞小蝴蝶' },
   { id: 'mushroom',  threshold: 420, icon: '🍄', name: '奇幻蘑菇小屋' },
   { id: 'topstar',   threshold: 480, icon: '⭐', name: '樹頂金色許願星' },
+  { id: 'squirrel',  threshold: 540, icon: '🐿️', name: '抱松果的小松鼠' },
+  { id: 'swing',     threshold: 600, icon: '🪵', name: '樹下木頭盪鞦韆' },
+  { id: 'owl',       threshold: 660, icon: '🦉', name: '樹洞裡的貓頭鷹' },
+  { id: 'lanterns',  threshold: 720, icon: '🎇', name: '漂浮祈願小天燈' },
 ];
 
 export const STREAK_TIERS = [
@@ -292,6 +307,10 @@ export function createDemoBoardData() {
         butterfly: true,
         mushroom: true,
         topstar: true,
+        squirrel: true,
+        swing: true,
+        owl: true,
+        lanterns: true,
       },
     },
     students,
