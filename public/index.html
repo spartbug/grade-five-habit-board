@@ -62,6 +62,7 @@
         <nav class="tab-group" aria-label="打卡板分頁">
           <button id="tabDaily" class="tab-btn active" type="button">每日打卡</button>
           <button id="tabMonthly" class="tab-btn" type="button">月度總覽</button>
+          <button id="tabNotice" class="tab-btn" type="button">📢 公告事項</button>
         </nav>
 
         <div id="quickThemeStrip" class="quick-theme-strip" aria-label="快速切換全站主題"></div>
@@ -277,6 +278,113 @@
       <div class="table-scroll">
         <table id="monthlyTable" class="month-table"></table>
       </div>
+    </section>
+
+    <!-- ==================== TAB 3: CLASSROOM NOTICEBOARD (ClassroomScreen-style) ==================== -->
+    <section id="viewNotice" class="notice-workspace hidden">
+      <!-- Top ClassroomScreen Control Dock -->
+      <div class="panel notice-dock">
+        <div class="notice-dock-group">
+          <button id="btnAddContactCard" class="btn btn-primary btn-sm" type="button">＋ 當日聯絡簿</button>
+          <button id="btnAddReminderCard" class="btn btn-soft btn-sm" type="button">＋ 臨時提醒事項</button>
+        </div>
+
+        <div class="notice-dock-group notice-widget-toggles" aria-label="教室互動小工具">
+          <button id="btnWidgetClock" class="btn btn-sm" type="button">🕒 教室時鐘</button>
+          <button id="btnWidgetTimer" class="btn btn-sm" type="button">⏱️ 倒數計時</button>
+          <button id="btnWidgetSignal" class="btn btn-sm" type="button">🚦 學習狀態燈</button>
+          <button id="btnWidgetPicker" class="btn btn-sm" type="button">🎲 隨機抽籤</button>
+        </div>
+
+        <div class="notice-dock-group">
+          <button id="btnNoticeFullscreen" class="btn btn-sm" type="button">🖥️ 全螢幕投影</button>
+        </div>
+      </div>
+
+      <!-- Classroom Mini-Widgets Row (Clock / Timer / Work Symbol Traffic Light / Name Picker) -->
+      <div id="noticeWidgetsRow" class="notice-widgets-row hidden">
+        <!-- Clock Widget -->
+        <div id="widgetClock" class="panel cw-card hidden">
+          <div class="cw-head">
+            <span>🕒 教室大時鐘</span>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button id="btnClockFormat" class="btn btn-sm" type="button">24H</button>
+              <button class="cw-close" type="button" data-close-widget="clock" aria-label="關閉時鐘">✕</button>
+            </div>
+          </div>
+          <div class="cw-clock-body">
+            <div id="cwClockTime" class="cw-clock-time">00:00:00</div>
+            <div id="cwClockDate" class="cw-clock-date"></div>
+          </div>
+        </div>
+
+        <!-- Countdown Timer Widget -->
+        <div id="widgetTimer" class="panel cw-card hidden">
+          <div class="cw-head">
+            <span>⏱️ 課堂倒數計時器</span>
+            <button class="cw-close" type="button" data-close-widget="timer" aria-label="關閉計時器">✕</button>
+          </div>
+          <div class="cw-timer-body">
+            <div id="cwTimerDisplay" class="cw-timer-time">05:00</div>
+            <div class="cw-timer-presets">
+              <button type="button" class="btn btn-sm" data-timer-min="1">1分</button>
+              <button type="button" class="btn btn-sm" data-timer-min="3">3分</button>
+              <button type="button" class="btn btn-sm" data-timer-min="5">5分</button>
+              <button type="button" class="btn btn-sm" data-timer-min="10">10分</button>
+              <button type="button" class="btn btn-sm" data-timer-min="15">15分</button>
+            </div>
+            <div class="cw-timer-controls">
+              <input id="cwTimerCustomMin" type="number" min="1" max="120" value="5" class="input" style="width:74px; padding:6px 8px;" aria-label="自訂分鐘" />
+              <button id="btnTimerSet" class="btn btn-sm" type="button">設定分</button>
+              <button id="btnTimerStart" class="btn btn-primary btn-sm" type="button">▶ 開始</button>
+              <button id="btnTimerReset" class="btn btn-sm" type="button">↺ 重設</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Work Symbol & Traffic Light Widget -->
+        <div id="widgetSignal" class="panel cw-card hidden">
+          <div class="cw-head">
+            <span>🚦 學習狀態與紅綠燈</span>
+            <button class="cw-close" type="button" data-close-widget="signal" aria-label="關閉狀態燈">✕</button>
+          </div>
+          <div class="cw-signal-body">
+            <div class="traffic-light" role="group" aria-label="教室紅綠燈">
+              <button type="button" class="tl-bulb tl-red" data-tl="red" title="暫停／請安靜"></button>
+              <button type="button" class="tl-bulb tl-yellow" data-tl="yellow" title="注意時間／降低音量"></button>
+              <button type="button" class="tl-bulb tl-green" data-tl="green" title="開始進行"></button>
+            </div>
+            <div class="work-symbols">
+              <button type="button" class="ws-btn" data-ws="quiet"><span>🤫</span><small>安靜自習</small></button>
+              <button type="button" class="ws-btn" data-ws="whisper"><span>🗣️</span><small>輕聲討論</small></button>
+              <button type="button" class="ws-btn" data-ws="group"><span>👥</span><small>小組合作</small></button>
+              <button type="button" class="ws-btn" data-ws="ask"><span>🙋</span><small>舉手發問</small></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Random Name Picker Widget -->
+        <div id="widgetPicker" class="panel cw-card hidden">
+          <div class="cw-head">
+            <span>🎲 班級隨機抽籤</span>
+            <button class="cw-close" type="button" data-close-widget="picker" aria-label="關閉抽籤">✕</button>
+          </div>
+          <div class="cw-picker-body">
+            <div id="cwPickerResult" class="cw-picker-stage">點擊開始抽籤</div>
+            <div class="cw-picker-actions">
+              <button id="btnPickerSpin" class="btn btn-primary btn-sm" type="button">🎯 抽一位同學</button>
+              <button id="btnPickerReset" class="btn btn-sm" type="button">↺ 重置名單</button>
+            </div>
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.78rem; color:var(--text-muted); cursor:pointer;">
+              <input id="chkPickerNoRepeat" type="checkbox" checked />
+              <span id="cwPickerPoolLabel">不重複抽籤（剩餘 7 人）</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Editable Notice & Contact Book Cards Grid -->
+      <div id="noticeCardsGrid" class="notice-cards-grid"></div>
     </section>
   </main>
 

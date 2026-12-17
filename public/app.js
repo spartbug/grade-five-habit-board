@@ -15,6 +15,9 @@ import {
   HABIT_CATEGORIES,
   PRESET_HABITS,
   FIXED_SIX_HABITS,
+  NOTICE_BG_THEMES,
+  NOTICE_TEXT_COLORS,
+  createDefaultNoticeboard,
   formatDateISO,
   createDefaultStudentAppearance,
   createDemoBoardData,
@@ -107,6 +110,13 @@ const ui = {
   saveTimer: null,
   toastTimer: null,
   undoAction: null,
+  noticeFullscreen: false,
+  clockTimer: null,
+  timerSecondsLeft: 300,
+  timerInitialSeconds: 300,
+  timerInterval: null,
+  pickerRemainingIds: [],
+  pickerSpinning: false,
 };
 
 let board = null;
@@ -267,9 +277,11 @@ async function fetchLatestFromCloud(silent = true) {
     if (!silent || remoteVer > ui.cloudVersion || !board) {
       ui.cloudVersion = remoteVer;
       board = res.json.data;
-      // Avoid interrupting typing inside an active text input
-      const activeTag = document.activeElement?.tagName;
-      const editingText = activeTag === 'INPUT' && document.activeElement.type === 'text';
+      // Avoid interrupting typing inside an active text input or noticeboard editor
+      const activeEl = document.activeElement;
+      const editingText =
+        (activeEl?.tagName === 'INPUT' && (activeEl.type === 'text' || activeEl.type === 'number')) ||
+        Boolean(activeEl?.isContentEditable);
       if (!editingText) {
         renderAll();
       }
@@ -2195,6 +2207,8 @@ function bindEvents() {
   // Tabs
   document.getElementById('tabDaily').addEventListener('click', () => switchTab('daily'));
   document.getElementById('tabMonthly').addEventListener('click', () => switchTab('monthly'));
+  document.getElementById('tabNotice').addEventListener('click', () => switchTab('notice'));
+  bindNoticeEvents();
 
   // Hero actions
   document.getElementById('btnSoundToggle').addEventListener('click', () => {
@@ -2858,9 +2872,12 @@ function switchTab(tab) {
   ui.activeTab = tab;
   document.getElementById('tabDaily').classList.toggle('active', tab === 'daily');
   document.getElementById('tabMonthly').classList.toggle('active', tab === 'monthly');
+  document.getElementById('tabNotice').classList.toggle('active', tab === 'notice');
   document.getElementById('viewDaily').classList.toggle('hidden', tab !== 'daily');
   document.getElementById('viewMonthly').classList.toggle('hidden', tab !== 'monthly');
+  document.getElementById('viewNotice').classList.toggle('hidden', tab !== 'notice');
   if (tab === 'monthly') renderMonthlyView();
+  else if (tab === 'notice') renderNoticeboardView();
   else renderDailyView();
 }
 
@@ -2869,6 +2886,704 @@ function renderAll() {
   renderTaskDrawerOptions();
   renderDailyView();
   if (ui.activeTab === 'monthly') renderMonthlyView();
+  if (ui.activeTab === 'notice') renderNoticeboardView();
+}
+
+// ==========================================================================
+// TAB 3: ClassroomScreen-style Noticeboard & Interactive Classroom Widgets
+// ==========================================================================
+
+function ensureNoticeboard() {
+  if (!board.noticeboard || !Array.isArray(board.noticeboard.cards)) {
+    board.noticeboard = createDefaultNoticeboard();
+  }
+  if (!board.noticeboard.widgets) {
+    board.noticeboard.widgets = createDefaultNoticeboard().widgets;
+  }
+  return board.noticeboard;
+}
+
+function sanitizeNoticeHtml(rawHtml) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = String(rawHtml || '');
+  const allowedTags = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'MARK', 'BR', 'P', 'DIV', 'UL', 'OL', 'LI', 'SPAN', 'FONT']);
+
+  function cleanNode(node) {
+    if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.textContent || '');
+    if (node.nodeType !== Node.ELEMENT_NODE) return document.createTextNode('');
+
+    const tag = node.tagName.toUpperCase();
+    if (!allowedTags.has(tag)) {
+      const frag = document.createDocumentFragment();
+      for (const child of Array.from(node.childNodes)) frag.appendChild(cleanNode(child));
+      return frag;
+    }
+
+    const outTag = tag === 'FONT' ? 'SPAN' : tag;
+    const el = document.createElement(outTag);
+
+    // Keep only safe color / background-color styles
+    if (tag === 'FONT' && node.getAttribute('color')) {
+      const c = node.getAttribute('color').trim();
+      if (/^(#[0-9a-fA-F]{3,8}|rgb\([0-9,\s]+\)|[a-zA-Z]+)$/.test(c)) {
+        el.style.color = c;
+      }
+    }
+    if (node.style) {
+      if (node.style.color) el.style.color = node.style.color;
+      if (node.style.backgroundColor) el.style.backgroundColor = node.style.backgroundColor;
+      if (node.style.fontWeight) el.style.fontWeight = node.style.fontWeight;
+      if (node.style.textDecoration) el.style.textDecoration = node.style.textDecoration;
+    }
+
+    for (const child of Array.from(node.childNodes)) {
+      el.appendChild(cleanNode(child));
+    }
+    return el;
+  }
+
+  const wrapper = document.createElement('div');
+  for (const child of Array.from(tpl.content.childNodes)) {
+    wrapper.appendChild(cleanNode(child));
+  }
+  return wrapper.innerHTML;
+}
+
+function getSelectionInside(editorEl) {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
+  const range = sel.getRangeAt(0);
+  if (editorEl.contains(range.commonAncestorContainer)) return range;
+  return null;
+}
+
+function updateClockDisplay() {
+  if (!board) return;
+  const nb = ensureNoticeboard();
+  const now = new Date();
+  const use24 = nb.widgets.clock24h !== false;
+  let hh = now.getHours();
+  let prefix = '';
+  if (!use24) {
+    prefix = hh >= 12 ? '下午 ' : '上午 ';
+    hh = hh % 12 || 12;
+  }
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const ss = String(now.getSeconds()).padStart(2, '0');
+  const timeEl = document.getElementById('cwClockTime');
+  const dateEl = document.getElementById('cwClockDate');
+  const fmtBtn = document.getElementById('btnClockFormat');
+  if (timeEl) timeEl.textContent = `${prefix}${String(hh).padStart(2, '0')}:${mm}:${ss}`;
+  if (dateEl) dateEl.textContent = formatChineseDate(formatDateISO(now));
+  if (fmtBtn) fmtBtn.textContent = use24 ? '24H' : '12H';
+}
+
+function formatTimerClock(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+function updateTimerDisplay() {
+  const disp = document.getElementById('cwTimerDisplay');
+  const startBtn = document.getElementById('btnTimerStart');
+  if (disp) {
+    disp.textContent = formatTimerClock(ui.timerSecondsLeft);
+    disp.classList.toggle('urgent', ui.timerSecondsLeft > 0 && ui.timerSecondsLeft <= 10);
+  }
+  if (startBtn) {
+    startBtn.textContent = ui.timerInterval ? '⏸ 暫停' : '▶ 開始';
+  }
+}
+
+function syncPickerPool() {
+  if (!board) return;
+  const validIds = new Set(board.students.map((s) => s.id));
+  ui.pickerRemainingIds = ui.pickerRemainingIds.filter((id) => validIds.has(id));
+  if (ui.pickerRemainingIds.length === 0) {
+    ui.pickerRemainingIds = board.students.map((s) => s.id);
+  }
+  const lbl = document.getElementById('cwPickerPoolLabel');
+  if (lbl) lbl.textContent = `不重複抽籤（剩餘 ${ui.pickerRemainingIds.length} 人）`;
+}
+
+function renderNoticeWidgets() {
+  const nb = ensureNoticeboard();
+  const w = nb.widgets;
+
+  const anyOpen = Boolean(w.clock || w.timer || w.signal || w.picker);
+  document.getElementById('noticeWidgetsRow').classList.toggle('hidden', !anyOpen);
+
+  document.getElementById('widgetClock').classList.toggle('hidden', !w.clock);
+  document.getElementById('widgetTimer').classList.toggle('hidden', !w.timer);
+  document.getElementById('widgetSignal').classList.toggle('hidden', !w.signal);
+  document.getElementById('widgetPicker').classList.toggle('hidden', !w.picker);
+
+  document.getElementById('btnWidgetClock').classList.toggle('active', Boolean(w.clock));
+  document.getElementById('btnWidgetTimer').classList.toggle('active', Boolean(w.timer));
+  document.getElementById('btnWidgetSignal').classList.toggle('active', Boolean(w.signal));
+  document.getElementById('btnWidgetPicker').classList.toggle('active', Boolean(w.picker));
+
+  // Clock loop
+  if (w.clock && ui.activeTab === 'notice') {
+    updateClockDisplay();
+    if (!ui.clockTimer) ui.clockTimer = setInterval(updateClockDisplay, 1000);
+  } else if (ui.clockTimer) {
+    clearInterval(ui.clockTimer);
+    ui.clockTimer = null;
+  }
+
+  // Timer
+  updateTimerDisplay();
+
+  // Traffic Light & Work Symbols
+  document.querySelectorAll('[data-tl]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.tl === (w.trafficLight || 'green'));
+  });
+  document.querySelectorAll('[data-ws]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.ws === (w.workSymbol || 'quiet'));
+  });
+
+  // Random Name Picker
+  syncPickerPool();
+}
+
+function renderNoticeboardView() {
+  const nb = ensureNoticeboard();
+  renderNoticeWidgets();
+
+  // Sort pinned cards first while preserving relative order
+  const ordered = [
+    ...nb.cards.filter((c) => c.pinned),
+    ...nb.cards.filter((c) => !c.pinned),
+  ];
+
+  const grid = document.getElementById('noticeCardsGrid');
+  if (ordered.length === 0) {
+    grid.innerHTML = `
+      <div class="panel" style="grid-column:1/-1; text-align:center; padding:40px 20px; color:var(--text-muted);">
+        <div style="font-size:2rem; margin-bottom:8px;">📢</div>
+        <div style="font-weight:700; margin-bottom:6px;">目前還沒有公告事項或聯絡簿卡片</div>
+        <div style="font-size:0.86rem;">點上方「＋ 當日聯絡簿」或「＋ 臨時提醒事項」開始建立吧！</div>
+      </div>
+    `;
+    return;
+  }
+
+  grid.innerHTML = ordered
+    .map((card, idx) => {
+      const bgTheme = NOTICE_BG_THEMES.find((b) => b.id === card.bgId) || NOTICE_BG_THEMES[0];
+      const fontSize = Math.max(14, Math.min(56, Number(card.fontSize) || 22));
+      const textColor = card.textColor || bgTheme.defaultText;
+      const align = card.align === 'center' ? 'center' : 'left';
+      const isContact = card.type === 'contact';
+      const safeHtml = sanitizeNoticeHtml(card.html || '');
+
+      return `
+        <article class="notice-card ${card.wide ? 'is-wide' : ''} ${card.pinned ? 'is-pinned' : ''} ${bgTheme.dark ? 'is-dark-board' : ''}"
+                 data-notice-id="${card.id}"
+                 style="background:${bgTheme.bg}; color:${bgTheme.defaultText};">
+          <div class="nc-head">
+            <div class="nc-title-group">
+              <span class="nc-badge">${isContact ? '📖 聯絡簿' : '📢 臨時提醒'}</span>
+              <input type="text" class="nc-title-input" data-nc-title="${card.id}" value="${escapeHtml(card.title || '')}" placeholder="輸入公告標題..." />
+            </div>
+            <div class="nc-head-actions">
+              <button type="button" class="nc-icon-btn ${card.pinned ? 'active' : ''}" data-nc-action="pin" data-nc-id="${card.id}" title="置頂卡片">📌</button>
+              <button type="button" class="nc-icon-btn ${card.wide ? 'active' : ''}" data-nc-action="wide" data-nc-id="${card.id}" title="切換全寬／半寬">${card.wide ? '⤢ 半寬' : '⤢ 全寬'}</button>
+              <button type="button" class="nc-icon-btn" data-nc-action="move-up" data-nc-id="${card.id}" ${idx === 0 ? 'disabled' : ''} title="往前移">←</button>
+              <button type="button" class="nc-icon-btn" data-nc-action="move-down" data-nc-id="${card.id}" ${idx === ordered.length - 1 ? 'disabled' : ''} title="往後移">→</button>
+              <button type="button" class="nc-icon-btn" data-nc-action="delete" data-nc-id="${card.id}" title="刪除卡片">🗑️</button>
+            </div>
+          </div>
+
+          <div class="nc-toolbar" data-nc-toolbar="${card.id}">
+            <!-- Font Size Controls -->
+            <div class="nc-tool-group" title="調整字體大小">
+              <button type="button" class="nc-icon-btn" data-nc-size-delta="-2" data-nc-id="${card.id}">A-</button>
+              <input type="range" min="14" max="56" step="2" value="${fontSize}" data-nc-size-slider="${card.id}" style="width:68px;" aria-label="字體大小" />
+              <span class="nc-size-readout" data-nc-size-label="${card.id}">${fontSize}px</span>
+              <button type="button" class="nc-icon-btn" data-nc-size-delta="2" data-nc-id="${card.id}">A+</button>
+            </div>
+
+            <span class="nc-tool-sep"></span>
+
+            <!-- Text Color Swatches + Custom Color Picker -->
+            <div class="nc-tool-group" title="文字顏色（選取局部文字可只改該段顏色）">
+              ${NOTICE_TEXT_COLORS.map(
+                (tc) => `<button type="button" class="nc-color-dot ${textColor.toLowerCase() === tc.color.toLowerCase() ? 'active' : ''}" data-nc-color="${tc.color}" data-nc-id="${card.id}" style="background:${tc.color};" title="${tc.name}"></button>`
+              ).join('')}
+              <input type="color" class="nc-color-picker" value="${/^#[0-9a-fA-F]{6}$/.test(textColor) ? textColor : '#1e293b'}" data-nc-custom-color="${card.id}" title="自訂文字顏色" />
+            </div>
+
+            <span class="nc-tool-sep"></span>
+
+            <!-- Rich Text Formatting -->
+            <div class="nc-tool-group">
+              <button type="button" class="nc-icon-btn" data-nc-cmd="bold" data-nc-id="${card.id}" title="粗體"><strong>B</strong></button>
+              <button type="button" class="nc-icon-btn" data-nc-cmd="underline" data-nc-id="${card.id}" title="底線"><u>U</u></button>
+              <button type="button" class="nc-icon-btn" data-nc-cmd="highlight" data-nc-id="${card.id}" title="螢光重點標記">🖍️</button>
+              <button type="button" class="nc-icon-btn" data-nc-cmd="insertUnorderedList" data-nc-id="${card.id}" title="項目符號">• 條列</button>
+              <button type="button" class="nc-icon-btn" data-nc-cmd="insertOrderedList" data-nc-id="${card.id}" title="數字編號">1. 編號</button>
+              <button type="button" class="nc-icon-btn ${align === 'center' ? 'active' : ''}" data-nc-action="align" data-nc-id="${card.id}" title="切換置左／置中">${align === 'center' ? '置中' : '置左'}</button>
+            </div>
+
+            <span class="nc-tool-sep"></span>
+
+            <!-- Card Background Palette -->
+            <div class="nc-tool-group" title="切換卡片底色（含黑板模式）">
+              ${NOTICE_BG_THEMES.map(
+                (b) => `<button type="button" class="nc-bg-chip ${b.id === bgTheme.id ? 'active' : ''}" data-nc-bg="${b.id}" data-nc-id="${card.id}" style="background:${b.bg};" title="${b.name}"></button>`
+              ).join('')}
+            </div>
+          </div>
+
+          <div class="nc-editor"
+               contenteditable="true"
+               data-nc-editor="${card.id}"
+               data-placeholder="${isContact ? '在此輸入今日回家作業、攜帶物品或家長簽名事項...' : '在此輸入臨時提醒事項（可選取文字局部改色或調大字體投影給全班看）...'}"
+               style="font-size:${fontSize}px; color:${textColor}; text-align:${align};">${safeHtml}</div>
+
+          ${
+            isContact
+              ? `
+                <div class="nc-templates">
+                  <span style="opacity:0.7; font-weight:700;">快速插入：</span>
+                  <button type="button" class="nc-icon-btn" data-nc-tpl="📝 回家作業：" data-nc-id="${card.id}">📝 回家作業</button>
+                  <button type="button" class="nc-icon-btn" data-nc-tpl="🎒 明日攜帶：" data-nc-id="${card.id}">🎒 明日攜帶</button>
+                  <button type="button" class="nc-icon-btn" data-nc-tpl="📌 請家長簽名：" data-nc-id="${card.id}">📌 家長簽名</button>
+                </div>
+              `
+              : ''
+          }
+        </article>
+      `;
+    })
+    .join('');
+}
+
+function toggleNoticeFullscreen(forceState = null) {
+  const workspace = document.getElementById('viewNotice');
+  const next = forceState === null ? !ui.noticeFullscreen : Boolean(forceState);
+  ui.noticeFullscreen = next;
+  workspace.classList.toggle('is-fullscreen', next);
+  document.getElementById('btnNoticeFullscreen').textContent = next ? '✕ 退出全螢幕' : '🖥️ 全螢幕投影';
+
+  if (next) {
+    if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  } else if (document.fullscreenElement && document.exitFullscreen) {
+    document.exitFullscreen().catch(() => {});
+  }
+}
+
+function bindNoticeEvents() {
+  let savedCustomColorRange = null;
+
+  // Add Contact Book / Temporary Reminder Cards
+  document.getElementById('btnAddContactCard').addEventListener('click', () => {
+    const nb = ensureNoticeboard();
+    const today = formatDateISO(new Date());
+    nb.cards.unshift({
+      id: `nc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      type: 'contact',
+      title: `📖 今日聯絡簿（${today.slice(5).replace('-', '/')}）`,
+      html: '<ol><li></li></ol>',
+      fontSize: 24,
+      textColor: '#fefce8',
+      bgId: 'chalk',
+      align: 'left',
+      wide: false,
+      pinned: true,
+    });
+    renderNoticeboardView();
+    scheduleSave();
+    showToast('已新增「當日聯絡簿」卡片');
+  });
+
+  document.getElementById('btnAddReminderCard').addEventListener('click', () => {
+    const nb = ensureNoticeboard();
+    nb.cards.unshift({
+      id: `nc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      type: 'reminder',
+      title: '📢 臨時提醒事項',
+      html: '',
+      fontSize: 24,
+      textColor: '#422006',
+      bgId: 'sticky',
+      align: 'left',
+      wide: false,
+      pinned: false,
+    });
+    renderNoticeboardView();
+    scheduleSave();
+    showToast('已新增「臨時提醒事項」卡片');
+  });
+
+  // Widget Toggle Buttons
+  const toggleWidget = (key) => {
+    const nb = ensureNoticeboard();
+    nb.widgets[key] = !nb.widgets[key];
+    renderNoticeWidgets();
+    scheduleSave();
+  };
+  document.getElementById('btnWidgetClock').addEventListener('click', () => toggleWidget('clock'));
+  document.getElementById('btnWidgetTimer').addEventListener('click', () => toggleWidget('timer'));
+  document.getElementById('btnWidgetSignal').addEventListener('click', () => toggleWidget('signal'));
+  document.getElementById('btnWidgetPicker').addEventListener('click', () => toggleWidget('picker'));
+
+  document.querySelectorAll('[data-close-widget]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nb = ensureNoticeboard();
+      nb.widgets[btn.dataset.closeWidget] = false;
+      renderNoticeWidgets();
+      scheduleSave();
+    });
+  });
+
+  // Fullscreen Projector Mode
+  document.getElementById('btnNoticeFullscreen').addEventListener('click', () => toggleNoticeFullscreen());
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && ui.noticeFullscreen) toggleNoticeFullscreen(false);
+  });
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && ui.noticeFullscreen) {
+      toggleNoticeFullscreen(false);
+    }
+  });
+
+  // Clock Format Toggle
+  document.getElementById('btnClockFormat').addEventListener('click', () => {
+    const nb = ensureNoticeboard();
+    nb.widgets.clock24h = nb.widgets.clock24h === false;
+    updateClockDisplay();
+    scheduleSave();
+  });
+
+  // Countdown Timer Controls
+  const setTimerMinutes = (mins) => {
+    const m = Math.max(1, Math.min(120, Number(mins) || 5));
+    if (ui.timerInterval) {
+      clearInterval(ui.timerInterval);
+      ui.timerInterval = null;
+    }
+    ui.timerInitialSeconds = m * 60;
+    ui.timerSecondsLeft = m * 60;
+    document.getElementById('cwTimerCustomMin').value = String(m);
+    updateTimerDisplay();
+  };
+
+  document.querySelectorAll('[data-timer-min]').forEach((btn) => {
+    btn.addEventListener('click', () => setTimerMinutes(btn.dataset.timerMin));
+  });
+  document.getElementById('btnTimerSet').addEventListener('click', () => {
+    setTimerMinutes(document.getElementById('cwTimerCustomMin').value);
+  });
+  document.getElementById('btnTimerStart').addEventListener('click', () => {
+    if (ui.timerInterval) {
+      clearInterval(ui.timerInterval);
+      ui.timerInterval = null;
+      updateTimerDisplay();
+      return;
+    }
+    if (ui.timerSecondsLeft <= 0) {
+      ui.timerSecondsLeft = ui.timerInitialSeconds;
+    }
+    ui.timerInterval = setInterval(() => {
+      ui.timerSecondsLeft -= 1;
+      updateTimerDisplay();
+      if (ui.timerSecondsLeft <= 0) {
+        clearInterval(ui.timerInterval);
+        ui.timerInterval = null;
+        updateTimerDisplay();
+        playSound(true);
+        showToast('⏱️ 倒數計時時間到！');
+      }
+    }, 1000);
+    updateTimerDisplay();
+  });
+  document.getElementById('btnTimerReset').addEventListener('click', () => {
+    if (ui.timerInterval) {
+      clearInterval(ui.timerInterval);
+      ui.timerInterval = null;
+    }
+    ui.timerSecondsLeft = ui.timerInitialSeconds;
+    updateTimerDisplay();
+  });
+
+  // Traffic Light & Work Symbols (Cloud-synced)
+  document.querySelectorAll('[data-tl]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nb = ensureNoticeboard();
+      nb.widgets.trafficLight = btn.dataset.tl;
+      renderNoticeWidgets();
+      scheduleSave();
+    });
+  });
+  document.querySelectorAll('[data-ws]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nb = ensureNoticeboard();
+      nb.widgets.workSymbol = btn.dataset.ws;
+      renderNoticeWidgets();
+      scheduleSave();
+    });
+  });
+
+  // Random Name Picker
+  document.getElementById('btnPickerSpin').addEventListener('click', (e) => {
+    if (ui.pickerSpinning || !board?.students?.length) return;
+    const noRepeat = document.getElementById('chkPickerNoRepeat').checked;
+    syncPickerPool();
+    const pool = noRepeat
+      ? board.students.filter((s) => ui.pickerRemainingIds.includes(s.id))
+      : board.students;
+    if (!pool.length) return;
+
+    ui.pickerSpinning = true;
+    const stage = document.getElementById('cwPickerResult');
+    let ticks = 0;
+    const maxTicks = 14;
+    const spinTimer = setInterval(() => {
+      const randomPreview = pool[Math.floor(Math.random() * pool.length)];
+      stage.textContent = `✨ ${randomPreview.name}`;
+      ticks += 1;
+      if (ticks >= maxTicks) {
+        clearInterval(spinTimer);
+        const winner = pool[Math.floor(Math.random() * pool.length)];
+        stage.textContent = `🎉 ${winner.name}`;
+        if (noRepeat) {
+          ui.pickerRemainingIds = ui.pickerRemainingIds.filter((id) => id !== winner.id);
+          syncPickerPool();
+        }
+        playSound(true);
+        const rect = e.currentTarget.getBoundingClientRect();
+        launchConfetti(rect.left + rect.width / 2, rect.top, 20);
+        ui.pickerSpinning = false;
+      }
+    }, 75);
+  });
+
+  document.getElementById('btnPickerReset').addEventListener('click', () => {
+    ui.pickerRemainingIds = (board?.students || []).map((s) => s.id);
+    syncPickerPool();
+    document.getElementById('cwPickerResult').textContent = '點擊開始抽籤';
+  });
+
+  // Notice Cards Grid Delegation
+  const grid = document.getElementById('noticeCardsGrid');
+
+  // Keep text selection alive when clicking toolbar buttons
+  grid.addEventListener('mousedown', (e) => {
+    if (e.target.closest('[data-nc-color], [data-nc-cmd], [data-nc-tpl]')) {
+      e.preventDefault();
+    }
+    const picker = e.target.closest('[data-nc-custom-color]');
+    if (picker) {
+      const editor = grid.querySelector(`[data-nc-editor="${picker.dataset.ncCustomColor}"]`);
+      const range = editor ? getSelectionInside(editor) : null;
+      savedCustomColorRange = range ? { cardId: picker.dataset.ncCustomColor, range: range.cloneRange() } : null;
+    }
+  });
+
+  // Live typing inside card title or rich-text editor
+  grid.addEventListener('input', (e) => {
+    const nb = ensureNoticeboard();
+
+    const titleInp = e.target.closest('[data-nc-title]');
+    if (titleInp) {
+      const card = nb.cards.find((c) => c.id === titleInp.dataset.ncTitle);
+      if (card) {
+        card.title = titleInp.value;
+        scheduleSave();
+      }
+      return;
+    }
+
+    const editor = e.target.closest('[data-nc-editor]');
+    if (editor) {
+      const card = nb.cards.find((c) => c.id === editor.dataset.ncEditor);
+      if (card) {
+        card.html = sanitizeNoticeHtml(editor.innerHTML);
+        scheduleSave();
+      }
+      return;
+    }
+
+    const sizeSlider = e.target.closest('[data-nc-size-slider]');
+    if (sizeSlider) {
+      const cid = sizeSlider.dataset.ncSizeSlider;
+      const card = nb.cards.find((c) => c.id === cid);
+      if (!card) return;
+      const sz = Math.max(14, Math.min(56, Number(sizeSlider.value) || 22));
+      card.fontSize = sz;
+      const ed = grid.querySelector(`[data-nc-editor="${cid}"]`);
+      const lbl = grid.querySelector(`[data-nc-size-label="${cid}"]`);
+      if (ed) ed.style.fontSize = `${sz}px`;
+      if (lbl) lbl.textContent = `${sz}px`;
+      scheduleSave();
+      return;
+    }
+
+    const customColor = e.target.closest('[data-nc-custom-color]');
+    if (customColor) {
+      const cid = customColor.dataset.ncCustomColor;
+      const card = nb.cards.find((c) => c.id === cid);
+      const ed = grid.querySelector(`[data-nc-editor="${cid}"]`);
+      if (!card || !ed) return;
+      const val = customColor.value;
+      if (savedCustomColorRange && savedCustomColorRange.cardId === cid) {
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(savedCustomColorRange.range);
+        document.execCommand('foreColor', false, val);
+        card.html = sanitizeNoticeHtml(ed.innerHTML);
+      } else {
+        card.textColor = val;
+        ed.style.color = val;
+      }
+      scheduleSave();
+    }
+  });
+
+  // Toolbar & Card Header Actions
+  grid.addEventListener('click', (e) => {
+    const nb = ensureNoticeboard();
+
+    // Font Size +/- Buttons
+    const sizeDeltaBtn = e.target.closest('[data-nc-size-delta]');
+    if (sizeDeltaBtn) {
+      const cid = sizeDeltaBtn.dataset.ncId;
+      const card = nb.cards.find((c) => c.id === cid);
+      if (!card) return;
+      const sz = Math.max(14, Math.min(56, (Number(card.fontSize) || 22) + Number(sizeDeltaBtn.dataset.ncSizeDelta)));
+      card.fontSize = sz;
+      const ed = grid.querySelector(`[data-nc-editor="${cid}"]`);
+      const lbl = grid.querySelector(`[data-nc-size-label="${cid}"]`);
+      const sl = grid.querySelector(`[data-nc-size-slider="${cid}"]`);
+      if (ed) ed.style.fontSize = `${sz}px`;
+      if (lbl) lbl.textContent = `${sz}px`;
+      if (sl) sl.value = String(sz);
+      scheduleSave();
+      return;
+    }
+
+    // Text Color Swatches (selected range OR full card)
+    const colorBtn = e.target.closest('[data-nc-color]');
+    if (colorBtn) {
+      const cid = colorBtn.dataset.ncId;
+      const col = colorBtn.dataset.ncColor;
+      const card = nb.cards.find((c) => c.id === cid);
+      const ed = grid.querySelector(`[data-nc-editor="${cid}"]`);
+      if (!card || !ed) return;
+
+      if (getSelectionInside(ed)) {
+        document.execCommand('foreColor', false, col);
+        card.html = sanitizeNoticeHtml(ed.innerHTML);
+      } else {
+        card.textColor = col;
+        ed.style.color = col;
+        grid.querySelectorAll(`[data-nc-toolbar="${cid}"] [data-nc-color]`).forEach((b) => {
+          b.classList.toggle('active', b.dataset.ncColor.toLowerCase() === col.toLowerCase());
+        });
+        const picker = grid.querySelector(`[data-nc-custom-color="${cid}"]`);
+        if (picker && /^#[0-9a-fA-F]{6}$/.test(col)) picker.value = col;
+      }
+      scheduleSave();
+      return;
+    }
+
+    // Rich-text formatting commands
+    const cmdBtn = e.target.closest('[data-nc-cmd]');
+    if (cmdBtn) {
+      const cid = cmdBtn.dataset.ncId;
+      const cmd = cmdBtn.dataset.ncCmd;
+      const card = nb.cards.find((c) => c.id === cid);
+      const ed = grid.querySelector(`[data-nc-editor="${cid}"]`);
+      if (!card || !ed) return;
+      ed.focus();
+      if (cmd === 'highlight') {
+        const bgTheme = NOTICE_BG_THEMES.find((b) => b.id === card.bgId) || NOTICE_BG_THEMES[0];
+        document.execCommand('hiliteColor', false, bgTheme.dark ? '#b45309' : '#fef08a');
+      } else {
+        document.execCommand(cmd, false, null);
+      }
+      card.html = sanitizeNoticeHtml(ed.innerHTML);
+      scheduleSave();
+      return;
+    }
+
+    // Contact Book Quick-Insert Templates
+    const tplBtn = e.target.closest('[data-nc-tpl]');
+    if (tplBtn) {
+      const cid = tplBtn.dataset.ncId;
+      const card = nb.cards.find((c) => c.id === cid);
+      const ed = grid.querySelector(`[data-nc-editor="${cid}"]`);
+      if (!card || !ed) return;
+      const line = document.createElement('div');
+      line.innerHTML = `<strong>${escapeHtml(tplBtn.dataset.ncTpl)}</strong> `;
+      ed.appendChild(line);
+      ed.focus();
+      card.html = sanitizeNoticeHtml(ed.innerHTML);
+      scheduleSave();
+      return;
+    }
+
+    // Card Background Theme Switcher
+    const bgBtn = e.target.closest('[data-nc-bg]');
+    if (bgBtn) {
+      const cid = bgBtn.dataset.ncId;
+      const newBgId = bgBtn.dataset.ncBg;
+      const card = nb.cards.find((c) => c.id === cid);
+      if (!card) return;
+      const oldBg = NOTICE_BG_THEMES.find((b) => b.id === card.bgId) || NOTICE_BG_THEMES[0];
+      const newBg = NOTICE_BG_THEMES.find((b) => b.id === newBgId) || NOTICE_BG_THEMES[0];
+      card.bgId = newBg.id;
+      // Auto-adapt default text color when flipping between light paper and dark chalkboard
+      if (oldBg.dark !== newBg.dark || card.textColor === oldBg.defaultText) {
+        card.textColor = newBg.defaultText;
+      }
+      renderNoticeboardView();
+      scheduleSave();
+      return;
+    }
+
+    // Header actions: pin / wide / align / move / delete
+    const actBtn = e.target.closest('[data-nc-action]');
+    if (actBtn && !actBtn.disabled) {
+      const cid = actBtn.dataset.ncId;
+      const act = actBtn.dataset.ncAction;
+      const idx = nb.cards.findIndex((c) => c.id === cid);
+      if (idx === -1) return;
+      const card = nb.cards[idx];
+
+      if (act === 'pin') {
+        card.pinned = !card.pinned;
+      } else if (act === 'wide') {
+        card.wide = !card.wide;
+      } else if (act === 'align') {
+        card.align = card.align === 'center' ? 'left' : 'center';
+      } else if (act === 'move-up' && idx > 0) {
+        [nb.cards[idx - 1], nb.cards[idx]] = [nb.cards[idx], nb.cards[idx - 1]];
+      } else if (act === 'move-down' && idx < nb.cards.length - 1) {
+        [nb.cards[idx], nb.cards[idx + 1]] = [nb.cards[idx + 1], nb.cards[idx]];
+      } else if (act === 'delete') {
+        const [removed] = nb.cards.splice(idx, 1);
+        renderNoticeboardView();
+        scheduleSave();
+        showToast(`已刪除「${removed.title || '公告卡片'}」`, '復原', () => {
+          nb.cards.splice(idx, 0, removed);
+          renderNoticeboardView();
+          scheduleSave();
+        });
+        return;
+      }
+
+      renderNoticeboardView();
+      scheduleSave();
+    }
+  });
 }
 
 // ---------- Boot ----------

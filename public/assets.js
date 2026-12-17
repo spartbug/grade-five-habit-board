@@ -176,6 +176,68 @@ export const PRESET_HABITS = [
 
 export const FIXED_SIX_HABITS = PRESET_HABITS.slice(0, 6);
 
+export const NOTICE_BG_THEMES = [
+  { id: 'paper',  name: '白紙',   bg: '#ffffff', defaultText: '#1e293b', dark: false },
+  { id: 'sticky', name: '暖黃貼', bg: '#fef9c3', defaultText: '#422006', dark: false },
+  { id: 'mint',   name: '薄荷紙', bg: '#e6f9f0', defaultText: '#064e3b', dark: false },
+  { id: 'sky',    name: '晴空紙', bg: '#e8f4ff', defaultText: '#0c4a6e', dark: false },
+  { id: 'blush',  name: '櫻花紙', bg: '#fff0f5', defaultText: '#4c0519', dark: false },
+  { id: 'chalk',  name: '黑板綠', bg: '#1e4638', defaultText: '#fefce8', dark: true },
+  { id: 'night',  name: '星空藍', bg: '#1b2845', defaultText: '#f8fafc', dark: true },
+];
+
+export const NOTICE_TEXT_COLORS = [
+  { color: '#1e293b', name: '深墨黑' },
+  { color: '#dc2626', name: '醒目紅' },
+  { color: '#ea580c', name: '活力橘' },
+  { color: '#15803d', name: '森林綠' },
+  { color: '#2563eb', name: '寶石藍' },
+  { color: '#7c3aed', name: '皇家紫' },
+  { color: '#fde047', name: '粉筆黃' },
+  { color: '#ffffff', name: '粉筆白' },
+];
+
+export function createDefaultNoticeboard() {
+  const today = formatDateISO(new Date());
+  return {
+    widgets: {
+      clock: true,
+      timer: false,
+      signal: false,
+      picker: false,
+      clock24h: true,
+      trafficLight: 'green',
+      workSymbol: 'quiet',
+    },
+    cards: [
+      {
+        id: 'nc_contact_default',
+        type: 'contact',
+        title: `📖 今日聯絡簿（${today.slice(5).replace('-', '/')}）`,
+        html: '<ol><li>國語習作</li><li>數學練習</li><li>明天記得帶學用品</li></ol>',
+        fontSize: 24,
+        textColor: '#fefce8',
+        bgId: 'chalk',
+        align: 'left',
+        wide: false,
+        pinned: true,
+      },
+      {
+        id: 'nc_reminder_default',
+        type: 'reminder',
+        title: '📢 臨時提醒事項',
+        html: '<ul><li>下課請記得收拾桌面與椅子靠攏。</li><li><b>中午 12:00 後</b>準時刷牙並完成今日習慣打卡！</li></ul>',
+        fontSize: 22,
+        textColor: '#422006',
+        bgId: 'sticky',
+        align: 'left',
+        wide: false,
+        pinned: false,
+      },
+    ],
+  };
+}
+
 export function formatDateISO(date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
