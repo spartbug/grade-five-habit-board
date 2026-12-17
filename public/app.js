@@ -3080,16 +3080,18 @@ function renderNoticeboardView() {
       const isContact = card.type === 'contact';
       const safeHtml = sanitizeNoticeHtml(card.html || '');
 
+      const toolsCollapsed = Boolean(card.toolsCollapsed);
       return `
-        <article class="notice-card ${card.wide ? 'is-wide' : ''} ${card.pinned ? 'is-pinned' : ''} ${bgTheme.dark ? 'is-dark-board' : ''}"
+        <article class="notice-card ${card.wide ? 'is-wide' : ''} ${card.pinned ? 'is-pinned' : ''} ${bgTheme.dark ? 'is-dark-board' : ''} ${toolsCollapsed ? 'tools-collapsed' : ''}"
                  data-notice-id="${card.id}"
                  style="background:${bgTheme.bg}; color:${bgTheme.defaultText};">
           <div class="nc-head">
             <div class="nc-title-group">
-              <span class="nc-badge">${isContact ? '📖 聯絡簿' : '📢 臨時提醒'}</span>
+              <span class="nc-badge">${isContact ? '📖 聯絡簿' : '📢 提醒'}</span>
               <input type="text" class="nc-title-input" data-nc-title="${card.id}" value="${escapeHtml(card.title || '')}" placeholder="輸入公告標題..." />
             </div>
             <div class="nc-head-actions">
+              <button type="button" class="nc-icon-btn ${!toolsCollapsed ? 'active' : ''}" data-nc-action="toggle-tools" data-nc-id="${card.id}" title="${toolsCollapsed ? '展開編輯工具列' : '收合編輯工具列（放大內容空間）'}">🎨</button>
               <button type="button" class="nc-icon-btn ${card.pinned ? 'active' : ''}" data-nc-action="pin" data-nc-id="${card.id}" title="置頂卡片">📌</button>
               <button type="button" class="nc-icon-btn ${card.wide ? 'active' : ''}" data-nc-action="wide" data-nc-id="${card.id}" title="切換全寬／半寬">${card.wide ? '⤢ 半寬' : '⤢ 全寬'}</button>
               <button type="button" class="nc-icon-btn" data-nc-action="move-up" data-nc-id="${card.id}" ${idx === 0 ? 'disabled' : ''} title="往前移">←</button>
@@ -3102,7 +3104,7 @@ function renderNoticeboardView() {
             <!-- Font Size Controls -->
             <div class="nc-tool-group" title="調整字體大小">
               <button type="button" class="nc-icon-btn" data-nc-size-delta="-2" data-nc-id="${card.id}">A-</button>
-              <input type="range" min="14" max="56" step="2" value="${fontSize}" data-nc-size-slider="${card.id}" style="width:68px;" aria-label="字體大小" />
+              <input type="range" min="14" max="56" step="2" value="${fontSize}" data-nc-size-slider="${card.id}" style="width:44px; height:14px;" aria-label="字體大小" />
               <span class="nc-size-readout" data-nc-size-label="${card.id}">${fontSize}px</span>
               <button type="button" class="nc-icon-btn" data-nc-size-delta="2" data-nc-id="${card.id}">A+</button>
             </div>
@@ -3124,9 +3126,9 @@ function renderNoticeboardView() {
               <button type="button" class="nc-icon-btn" data-nc-cmd="bold" data-nc-id="${card.id}" title="粗體"><strong>B</strong></button>
               <button type="button" class="nc-icon-btn" data-nc-cmd="underline" data-nc-id="${card.id}" title="底線"><u>U</u></button>
               <button type="button" class="nc-icon-btn" data-nc-cmd="highlight" data-nc-id="${card.id}" title="螢光重點標記">🖍️</button>
-              <button type="button" class="nc-icon-btn" data-nc-cmd="insertUnorderedList" data-nc-id="${card.id}" title="項目符號">• 條列</button>
-              <button type="button" class="nc-icon-btn" data-nc-cmd="insertOrderedList" data-nc-id="${card.id}" title="數字編號">1. 編號</button>
-              <button type="button" class="nc-icon-btn ${align === 'center' ? 'active' : ''}" data-nc-action="align" data-nc-id="${card.id}" title="切換置左／置中">${align === 'center' ? '置中' : '置左'}</button>
+              <button type="button" class="nc-icon-btn" data-nc-cmd="insertUnorderedList" data-nc-id="${card.id}" title="項目符號">•</button>
+              <button type="button" class="nc-icon-btn" data-nc-cmd="insertOrderedList" data-nc-id="${card.id}" title="數字編號">1.</button>
+              <button type="button" class="nc-icon-btn ${align === 'center' ? 'active' : ''}" data-nc-action="align" data-nc-id="${card.id}" title="切換置左／置中">${align === 'center' ? '中' : '左'}</button>
             </div>
 
             <span class="nc-tool-sep"></span>
@@ -3558,7 +3560,14 @@ function bindNoticeEvents() {
       if (idx === -1) return;
       const card = nb.cards[idx];
 
-      if (act === 'pin') {
+      if (act === 'toggle-tools') {
+        const cardEl = grid.querySelector(`[data-notice-id="${cid}"]`);
+        if (ui.noticeFullscreen && cardEl) {
+          cardEl.classList.toggle('tools-force-open');
+          return;
+        }
+        card.toolsCollapsed = !card.toolsCollapsed;
+      } else if (act === 'pin') {
         card.pinned = !card.pinned;
       } else if (act === 'wide') {
         card.wide = !card.wide;

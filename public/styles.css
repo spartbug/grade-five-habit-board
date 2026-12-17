@@ -2253,12 +2253,12 @@ body[data-theme="halloween"] .st-empty {
 }
 
 .nc-head {
-  padding: 12px 16px;
+  padding: 7px 12px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   border-bottom: 1px solid rgba(15, 23, 42, 0.08);
   background: rgba(255, 255, 255, 0.35);
 }
@@ -2271,15 +2271,15 @@ body[data-theme="halloween"] .st-empty {
 .nc-title-group {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex: 1;
-  min-width: 180px;
+  min-width: 150px;
 }
 
 .nc-badge {
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 800;
-  padding: 3px 9px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.08);
   flex-shrink: 0;
@@ -2294,11 +2294,11 @@ body[data-theme="halloween"] .st-empty {
   width: 100%;
   border: none;
   background: transparent;
-  font-size: 1.05rem;
+  font-size: 0.96rem;
   font-weight: 800;
   color: inherit;
-  padding: 3px 6px;
-  border-radius: 8px;
+  padding: 2px 5px;
+  border-radius: 7px;
 }
 
 .nc-title-input:focus {
@@ -2313,17 +2313,18 @@ body[data-theme="halloween"] .st-empty {
 .nc-head-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
 }
 
 .nc-icon-btn {
-  padding: 4px 8px;
-  border-radius: 8px;
+  padding: 2px 6px;
+  border-radius: 6px;
   border: 1px solid rgba(15, 23, 42, 0.12);
-  background: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.72);
   color: #1e293b;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 700;
+  line-height: 1.35;
   transition: all 0.15s ease;
 }
 
@@ -2347,16 +2348,16 @@ body[data-theme="halloween"] .st-empty {
   background: rgba(255, 255, 255, 0.22);
 }
 
-/* Rich-Text Formatting Toolbar */
+/* Compact Rich-Text Formatting Toolbar */
 .nc-toolbar {
-  padding: 8px 14px;
+  padding: 4px 10px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
+  gap: 4px 6px;
   border-bottom: 1px dashed rgba(15, 23, 42, 0.1);
-  background: rgba(255, 255, 255, 0.24);
-  font-size: 0.78rem;
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 0.72rem;
 }
 
 .notice-card.is-dark-board .nc-toolbar {
@@ -2364,15 +2365,25 @@ body[data-theme="halloween"] .st-empty {
   border-bottom-color: rgba(255, 255, 255, 0.14);
 }
 
+.notice-card.tools-collapsed .nc-toolbar,
+.notice-card.tools-collapsed .nc-templates {
+  display: none;
+}
+
+.notice-workspace.is-fullscreen .notice-card:not(.tools-force-open) .nc-toolbar,
+.notice-workspace.is-fullscreen .notice-card:not(.tools-force-open) .nc-templates {
+  display: none;
+}
+
 .nc-tool-group {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
 }
 
 .nc-tool-sep {
   width: 1px;
-  height: 18px;
+  height: 14px;
   background: rgba(15, 23, 42, 0.14);
 }
 
@@ -2381,24 +2392,24 @@ body[data-theme="halloween"] .st-empty {
 }
 
 .nc-size-readout {
-  min-width: 36px;
+  min-width: 30px;
   text-align: center;
   font-weight: 800;
-  font-size: 0.76rem;
+  font-size: 0.7rem;
 }
 
 .nc-color-dot {
-  width: 20px;
-  height: 20px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.85);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
   box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.18);
   padding: 0;
   transition: transform 0.14s ease;
 }
 
 .nc-color-dot:hover {
-  transform: scale(1.16);
+  transform: scale(1.18);
 }
 
 .nc-color-dot.active {
@@ -2407,34 +2418,35 @@ body[data-theme="halloween"] .st-empty {
 }
 
 .nc-color-picker {
-  width: 22px;
-  height: 22px;
+  width: 16px;
+  height: 16px;
   padding: 0;
   border: none;
-  border-radius: 6px;
+  border-radius: 5px;
   background: transparent;
   cursor: pointer;
 }
 
 .nc-bg-chip {
-  width: 18px;
-  height: 18px;
-  border-radius: 6px;
-  border: 1.5px solid rgba(15, 23, 42, 0.2);
+  width: 13px;
+  height: 13px;
+  border-radius: 4px;
+  border: 1px solid rgba(15, 23, 42, 0.24);
   padding: 0;
   transition: transform 0.14s ease;
 }
 
-.nc-bg-chip:hover { transform: scale(1.14); }
+.nc-bg-chip:hover { transform: scale(1.16); }
 .nc-bg-chip.active { box-shadow: 0 0 0 2px var(--accent); }
 
 /* Editable Content Area */
 .nc-editor {
-  min-height: 170px;
-  padding: 18px 20px;
+  min-height: 220px;
+  padding: 14px 18px 20px;
   line-height: 1.65;
   outline: none;
   word-break: break-word;
+  flex: 1;
 }
 
 .nc-editor:empty::before {
@@ -2455,13 +2467,13 @@ body[data-theme="halloween"] .st-empty {
 }
 
 .nc-templates {
-  padding: 8px 16px 12px;
+  padding: 5px 12px 7px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   border-top: 1px solid rgba(15, 23, 42, 0.06);
-  font-size: 0.76rem;
+  font-size: 0.7rem;
 }
 
 .notice-card.is-dark-board .nc-templates {
