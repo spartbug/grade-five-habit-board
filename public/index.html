@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>五年級習慣打卡板</title>
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=20261217b" />
 </head>
 <body data-theme="journal">
   <!-- Seasonal Floating Particles -->
@@ -307,10 +307,10 @@
         <div id="widgetClock" class="panel cw-card hidden">
           <div class="cw-head" style="flex-wrap:wrap; gap:6px;">
             <span>🕒 教室大時鐘</span>
-            <div style="display:flex; gap:4px; align-items:center;">
+            <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
               <button id="btnClockSizeDown" class="nc-icon-btn" type="button" title="縮小字體">A-</button>
-              <input id="rangeClockSize" type="range" min="24" max="96" step="4" value="44" style="width:52px; height:14px;" aria-label="時鐘字體大小" />
-              <span id="valClockSize" class="nc-size-readout">44px</span>
+              <input id="rangeClockSize" type="range" min="24" max="110" step="2" value="48" style="width:84px; cursor:pointer;" aria-label="時鐘字體大小" />
+              <span id="valClockSize" class="nc-size-readout">48px</span>
               <button id="btnClockSizeUp" class="nc-icon-btn" type="button" title="放大字體">A+</button>
               <button id="btnClockFormat" class="nc-icon-btn" type="button" title="切換 12/24 小時制">24H</button>
               <button class="cw-close" type="button" data-close-widget="clock" aria-label="關閉時鐘">✕</button>
@@ -554,6 +554,6 @@
     <button id="toastAction" class="hidden" type="button"></button>
   </div>
 
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=20261217b"></script>
 </body>
 </html>

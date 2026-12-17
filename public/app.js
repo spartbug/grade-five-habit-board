@@ -2973,7 +2973,7 @@ function updateClockDisplay() {
   const timeEl = document.getElementById('cwClockTime');
   const dateEl = document.getElementById('cwClockDate');
   const fmtBtn = document.getElementById('btnClockFormat');
-  const clockSize = Math.max(24, Math.min(96, Number(nb.widgets.clockSize) || 44));
+  const clockSize = Math.max(24, Math.min(110, Number(nb.widgets.clockSize) || 48));
   const sizeSlider = document.getElementById('rangeClockSize');
   const sizeLabel = document.getElementById('valClockSize');
   if (timeEl) {
@@ -2984,7 +2984,9 @@ function updateClockDisplay() {
     dateEl.textContent = formatChineseDate(formatDateISO(now));
     dateEl.style.fontSize = `${Math.max(12, Math.round(clockSize * 0.28))}px`;
   }
-  if (sizeSlider) sizeSlider.value = String(clockSize);
+  if (sizeSlider && document.activeElement !== sizeSlider) {
+    sizeSlider.value = String(clockSize);
+  }
   if (sizeLabel) sizeLabel.textContent = `${clockSize}px`;
   if (fmtBtn) fmtBtn.textContent = use24 ? '24H' : '12H';
 }
@@ -3270,21 +3272,24 @@ function bindNoticeEvents() {
   // Clock Format & Font Size Controls
   const applyClockSize = (val) => {
     const nb = ensureNoticeboard();
-    nb.widgets.clockSize = Math.max(24, Math.min(96, Number(val) || 44));
+    const sz = Math.max(24, Math.min(110, Number(val) || 48));
+    nb.widgets.clockSize = sz;
+    const slider = document.getElementById('rangeClockSize');
+    if (slider) slider.value = String(sz);
     updateClockDisplay();
     scheduleSave();
   };
   document.getElementById('btnClockSizeDown').addEventListener('click', () => {
     const nb = ensureNoticeboard();
-    applyClockSize((Number(nb.widgets.clockSize) || 44) - 4);
+    applyClockSize((Number(nb.widgets.clockSize) || 48) - 6);
   });
   document.getElementById('btnClockSizeUp').addEventListener('click', () => {
     const nb = ensureNoticeboard();
-    applyClockSize((Number(nb.widgets.clockSize) || 44) + 4);
+    applyClockSize((Number(nb.widgets.clockSize) || 48) + 6);
   });
-  document.getElementById('rangeClockSize').addEventListener('input', (e) => {
-    applyClockSize(e.target.value);
-  });
+  const clockSlider = document.getElementById('rangeClockSize');
+  clockSlider.addEventListener('input', (e) => applyClockSize(e.target.value));
+  clockSlider.addEventListener('change', (e) => applyClockSize(e.target.value));
   document.getElementById('btnClockFormat').addEventListener('click', () => {
     const nb = ensureNoticeboard();
     nb.widgets.clock24h = nb.widgets.clock24h === false;
