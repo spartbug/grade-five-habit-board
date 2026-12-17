@@ -305,10 +305,14 @@
       <div id="noticeWidgetsRow" class="notice-widgets-row hidden">
         <!-- Clock Widget -->
         <div id="widgetClock" class="panel cw-card hidden">
-          <div class="cw-head">
+          <div class="cw-head" style="flex-wrap:wrap; gap:6px;">
             <span>🕒 教室大時鐘</span>
-            <div style="display:flex; gap:6px; align-items:center;">
-              <button id="btnClockFormat" class="btn btn-sm" type="button">24H</button>
+            <div style="display:flex; gap:4px; align-items:center;">
+              <button id="btnClockSizeDown" class="nc-icon-btn" type="button" title="縮小字體">A-</button>
+              <input id="rangeClockSize" type="range" min="24" max="96" step="4" value="44" style="width:52px; height:14px;" aria-label="時鐘字體大小" />
+              <span id="valClockSize" class="nc-size-readout">44px</span>
+              <button id="btnClockSizeUp" class="nc-icon-btn" type="button" title="放大字體">A+</button>
+              <button id="btnClockFormat" class="nc-icon-btn" type="button" title="切換 12/24 小時制">24H</button>
               <button class="cw-close" type="button" data-close-widget="clock" aria-label="關閉時鐘">✕</button>
             </div>
           </div>

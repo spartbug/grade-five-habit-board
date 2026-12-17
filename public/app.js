@@ -2973,8 +2973,19 @@ function updateClockDisplay() {
   const timeEl = document.getElementById('cwClockTime');
   const dateEl = document.getElementById('cwClockDate');
   const fmtBtn = document.getElementById('btnClockFormat');
-  if (timeEl) timeEl.textContent = `${prefix}${String(hh).padStart(2, '0')}:${mm}:${ss}`;
-  if (dateEl) dateEl.textContent = formatChineseDate(formatDateISO(now));
+  const clockSize = Math.max(24, Math.min(96, Number(nb.widgets.clockSize) || 44));
+  const sizeSlider = document.getElementById('rangeClockSize');
+  const sizeLabel = document.getElementById('valClockSize');
+  if (timeEl) {
+    timeEl.textContent = `${prefix}${String(hh).padStart(2, '0')}:${mm}:${ss}`;
+    timeEl.style.fontSize = `${clockSize}px`;
+  }
+  if (dateEl) {
+    dateEl.textContent = formatChineseDate(formatDateISO(now));
+    dateEl.style.fontSize = `${Math.max(12, Math.round(clockSize * 0.28))}px`;
+  }
+  if (sizeSlider) sizeSlider.value = String(clockSize);
+  if (sizeLabel) sizeLabel.textContent = `${clockSize}px`;
   if (fmtBtn) fmtBtn.textContent = use24 ? '24H' : '12H';
 }
 
@@ -3256,7 +3267,24 @@ function bindNoticeEvents() {
     }
   });
 
-  // Clock Format Toggle
+  // Clock Format & Font Size Controls
+  const applyClockSize = (val) => {
+    const nb = ensureNoticeboard();
+    nb.widgets.clockSize = Math.max(24, Math.min(96, Number(val) || 44));
+    updateClockDisplay();
+    scheduleSave();
+  };
+  document.getElementById('btnClockSizeDown').addEventListener('click', () => {
+    const nb = ensureNoticeboard();
+    applyClockSize((Number(nb.widgets.clockSize) || 44) - 4);
+  });
+  document.getElementById('btnClockSizeUp').addEventListener('click', () => {
+    const nb = ensureNoticeboard();
+    applyClockSize((Number(nb.widgets.clockSize) || 44) + 4);
+  });
+  document.getElementById('rangeClockSize').addEventListener('input', (e) => {
+    applyClockSize(e.target.value);
+  });
   document.getElementById('btnClockFormat').addEventListener('click', () => {
     const nb = ensureNoticeboard();
     nb.widgets.clock24h = nb.widgets.clock24h === false;
