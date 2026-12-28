@@ -15,13 +15,14 @@ import {
   HABIT_CATEGORIES,
   PRESET_HABITS,
   FIXED_SIX_HABITS,
+  NATIONAL_HOLIDAYS,
   NOTICE_BG_THEMES,
   NOTICE_TEXT_COLORS,
   createDefaultNoticeboard,
   formatDateISO,
   createDefaultStudentAppearance,
   createDemoBoardData,
-} from './assets.js';
+} from './assets.js?v=20261228';
 
 // ==========================================================================
 // Application State & Persistence Layer (Server Sync + LocalStorage Fallback)
@@ -68,11 +69,23 @@ function isAfterTermEnd(dateStr) {
   return dateStr > LAST_TERM_DATE;
 }
 
+function getHolidayName(dateStr) {
+  return NATIONAL_HOLIDAYS[dateStr] || '';
+}
+
+function isNationalHoliday(dateStr) {
+  return Boolean(getHolidayName(dateStr));
+}
+
 function isDateEditable(dateStr) {
-  return Boolean(dateStr) && dateStr === getTodayISO() && !isAfterTermEnd(dateStr);
+  return Boolean(dateStr) && dateStr === getTodayISO() && !isAfterTermEnd(dateStr) && !isNationalHoliday(dateStr);
 }
 
 function getDateLockMessage(dateStr) {
+  const holiday = getHolidayName(dateStr);
+  if (holiday) {
+    return `🎌 ${formatChineseDate(dateStr)} 為「${holiday}」（全國放假）：當日不上課，不列入上課天數與連續打卡計算。`;
+  }
   if (isAfterTermEnd(dateStr)) {
     return `🔒 本打卡板最後一天為 ${LAST_TERM_LABEL}（2027/01/21），超過該日不可新增任務或更動。`;
   }
@@ -526,7 +539,7 @@ function getMonthlySchoolDays(year, monthIndex) {
     const iso = formatDateISO(dt);
     if (iso > LAST_TERM_DATE) break;
     const dow = dt.getDay();
-    if (dow !== 0 && dow !== 6) count += 1;
+    if (dow !== 0 && dow !== 6 && !isNationalHoliday(iso)) count += 1;
   }
   return Math.max(1, count);
 }
@@ -551,6 +564,7 @@ function computeMonthStreakForStudent(studentId, year, monthIndex) {
   const scheduled = [];
 
   for (const d of dates) {
+    if (isNationalHoliday(d)) continue;
     const rec = board.records[d]?.[studentId];
     if (!rec || rec.exempt) continue;
     const items = rec.items || [];
@@ -1400,7 +1414,10 @@ function renderDailyView() {
   const readonlyPill = document.getElementById('futureReadonlyPill');
   readonlyPill.classList.toggle('hidden', editable);
   if (!editable) {
-    readonlyPill.textContent = isPastDate(ui.viewDate)
+    const holiday = getHolidayName(ui.viewDate);
+    readonlyPill.textContent = holiday
+      ? `🎌 國定假日・${holiday}`
+      : isPastDate(ui.viewDate)
       ? '🔒 已過期・僅供查閱'
       : isAfterTermEnd(ui.viewDate)
       ? '🔒 已逾截止日・僅供查閱'
@@ -1504,7 +1521,7 @@ function renderDailyView() {
 
             ${
               items.length === 0
-                ? `<div class="card-empty">${editable ? '這天尚未安排習慣任務' : isPastDate(ui.viewDate) ? '當日無習慣任務紀錄' : '尚未到達此日期，屆時開放安排與打卡'}</div>`
+                ? `<div class="card-empty">${editable ? '這天尚未安排習慣任務' : isNationalHoliday(ui.viewDate) ? `🎌 ${getHolidayName(ui.viewDate)}（全國放假）` : isPastDate(ui.viewDate) ? '當日無習慣任務紀錄' : '尚未到達此日期，屆時開放安排與打卡'}</div>`
                 : `<ul class="habit-list">${items
                     .map((item) => {
                       const noonLocked = editable && !exempt && isNoonTaskLocked(item.title, ui.viewDate);
@@ -1633,11 +1650,14 @@ function renderMonthlyView() {
     const iso = formatDateISO(dt);
     if (iso > LAST_TERM_DATE) break;
     const dow = dt.getDay();
-    if (ui.weekdaysOnly && (dow === 0 || dow === 6)) continue;
+    const holidayName = getHolidayName(iso);
+    const isWeekend = dow === 0 || dow === 6;
+    if (ui.weekdaysOnly && (isWeekend || Boolean(holidayName))) continue;
     cols.push({
       day: d,
       iso,
-      isWeekend: dow === 0 || dow === 6,
+      isWeekend,
+      holidayName,
       isFuture: iso > todayISO,
     });
   }
@@ -1650,7 +1670,7 @@ function renderMonthlyView() {
 
   let thead = `<thead><tr><th class="sticky-col">學生</th>`;
   for (const c of cols) {
-    thead += `<th style="${c.isWeekend || c.isFuture ? 'opacity:0.55;' : ''}">${c.day}</th>`;
+    thead += `<th style="${c.isWeekend || c.holidayName || c.isFuture ? 'opacity:0.55;' : ''}" title="${c.holidayName ? `${c.iso} ${c.holidayName}` : c.iso}">${c.day}</th>`;
   }
   thead += `<th>本月</th></tr></thead>`;
 
@@ -1663,7 +1683,10 @@ function renderMonthlyView() {
       const rec = board.records[c.iso]?.[stu.id];
       let cls = 'st-empty';
       let label = '—';
-      if (rec?.exempt) {
+      if (c.holidayName) {
+        cls = 'st-holiday';
+        label = '休';
+      } else if (rec?.exempt) {
         cls = 'st-exempt';
         label = '免計';
       } else if (rec?.items?.length) {
@@ -1676,12 +1699,14 @@ function renderMonthlyView() {
         else if (done === tot) cls = 'st-full';
         else cls = 'st-partial';
       }
-      const tip = c.isFuture
+      const tip = c.holidayName
+        ? `${c.iso}（${c.holidayName}・全國放假）`
+        : c.isFuture
         ? `${c.iso}（尚未到達，僅供檢視）`
         : c.iso < todayISO
         ? `${c.iso}（歷史紀錄，僅供查閱）`
         : `${c.iso}（今日，點擊查看打卡）`;
-      tbody += `<td class="day-cell ${cls}" style="${c.isFuture ? 'opacity:0.6;' : ''}" data-jump-date="${c.iso}" title="${tip}">${label}</td>`;
+      tbody += `<td class="day-cell ${cls}" style="${c.isFuture && !c.holidayName ? 'opacity:0.6;' : ''}" data-jump-date="${c.iso}" title="${tip}">${label}</td>`;
     }
     const sPct = sTotal ? `${Math.round((sDone / sTotal) * 100)}%` : '—';
     tbody += `<td style="font-weight:800;">${sPct}</td></tr>`;

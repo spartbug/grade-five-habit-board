@@ -1689,6 +1689,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .st-partial { background: #ffedac; color: #854d0e; }
 .st-full    { background: #b7ead7; color: #065f46; }
 .st-exempt  { background: #e5e9f5; color: #475569; }
+.st-holiday { background: #fce7f3; color: #9d174d; }
 
 body[data-theme="starry"] .st-empty,
 body[data-theme="halloween"] .st-empty {

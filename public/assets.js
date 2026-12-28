@@ -176,6 +176,15 @@ export const PRESET_HABITS = [
 
 export const FIXED_SIX_HABITS = PRESET_HABITS.slice(0, 6);
 
+export const NATIONAL_HOLIDAYS = {
+  '2026-10-09': '國慶日補假',
+  '2026-10-10': '國慶日',
+  '2026-10-25': '臺灣光復節',
+  '2026-10-26': '臺灣光復節補假',
+  '2026-12-25': '行憲紀念日',
+  '2027-01-01': '開國紀念日（元旦）',
+};
+
 export const NOTICE_BG_THEMES = [
   { id: 'paper',  name: '白紙',   bg: '#ffffff', defaultText: '#1e293b', dark: false },
   { id: 'sticky', name: '暖黃貼', bg: '#fef9c3', defaultText: '#422006', dark: false },

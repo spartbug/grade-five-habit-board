@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>五年級習慣打卡板</title>
-  <link rel="stylesheet" href="./styles.css?v=20261217b" />
+  <link rel="stylesheet" href="./styles.css?v=20261228" />
 </head>
 <body data-theme="journal">
   <!-- Seasonal Floating Particles -->
@@ -258,7 +258,7 @@
         <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
           <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.84rem; font-weight:600; padding:6px 11px; border-radius:10px; background:var(--surface-soft); cursor:pointer;">
             <input id="chkWeekdaysOnly" type="checkbox" checked />
-            <span>僅看上課日（隱藏週末）</span>
+            <span>僅看上課日（隱藏週末與假日）</span>
           </label>
           <button id="btnPrevMonth" class="btn btn-sm" type="button">◀ 上個月</button>
           <span id="monthLabelText" style="font-weight:800; min-width:105px; text-align:center;"></span>
@@ -272,6 +272,7 @@
         <span class="legend-pill st-partial">部分完成</span>
         <span class="legend-pill st-full">全部完成</span>
         <span class="legend-pill st-exempt">免計</span>
+        <span class="legend-pill st-holiday">國定假日</span>
         <span style="font-size:0.78rem; color:var(--text-muted); margin-left:auto;">💡 點擊任一天格子可直接跳轉查看當日打卡</span>
       </div>
 
@@ -554,6 +555,6 @@
     <button id="toastAction" class="hidden" type="button"></button>
   </div>
 
-  <script type="module" src="./app.js?v=20261217b"></script>
+  <script type="module" src="./app.js?v=20261228"></script>
 </body>
 </html>
