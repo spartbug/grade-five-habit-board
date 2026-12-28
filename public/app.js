@@ -22,7 +22,7 @@ import {
   formatDateISO,
   createDefaultStudentAppearance,
   createDemoBoardData,
-} from './assets.js?v=20261228';
+} from './assets.js?v=20261228b';
 
 // ==========================================================================
 // Application State & Persistence Layer (Server Sync + LocalStorage Fallback)
@@ -810,12 +810,12 @@ function renderGrowthTree() {
   document.getElementById('treeLevelFill').style.width = `${lvlPct}%`;
   document.getElementById('treeLevelNextText').textContent = nextLvl
     ? `距 Lv.${nextLvl.level} 還差 ${nextLvl.min - total} 次`
-    : '👑 已達最高等級 Lv.8！';
+    : '👑 已達最高等級 Lv.12！';
 
   const nextAcc = TREE_ACCESSORIES.find((a) => total < a.threshold);
   document.getElementById('treeNextHint').textContent = nextAcc
     ? `下一個配件：${nextAcc.icon} ${nextAcc.name}（還差 ${nextAcc.threshold - total} 次）`
-    : '🎉 本月 12 款班級樹配件已全部解鎖！';
+    : '🎉 本月 15 款班級樹配件已全部解鎖！';
 
   const theme = board.settings.theme;
   const isNight = theme === 'starry' || theme === 'halloween';
@@ -843,78 +843,126 @@ function renderGrowthTree() {
     </g>
   `;
 
-  // Sky / Ambient scene backdrop
+  // Sky / Ambient scene backdrop (320 x 300 taller canvas so tree grows skyward)
   const skyBackdrop = isNight
     ? `
-      <circle cx="160" cy="116" r="102" fill="url(#treeHaloGrad)" opacity="0.55"/>
-      <path d="M56 44 A14 14 0 1 0 72 60 A11 11 0 1 1 56 44 Z" fill="#fef08a" opacity="0.9"/>
-      <circle cx="256" cy="48" r="2" fill="#fef08a" opacity="0.85"/>
-      <circle cx="274" cy="70" r="1.4" fill="#e0f2fe" opacity="0.75"/>
-      <circle cx="42" cy="84" r="1.5" fill="#fef08a" opacity="0.7"/>
-      <circle cx="234" cy="34" r="1.3" fill="#bae6fd" opacity="0.7"/>
+      <circle cx="160" cy="130" r="118" fill="url(#treeHaloGrad)" opacity="0.55"/>
+      <path d="M54 34 A14 14 0 1 0 70 50 A11 11 0 1 1 54 34 Z" fill="#fef08a" opacity="0.9"/>
+      <circle cx="256" cy="36" r="2" fill="#fef08a" opacity="0.85"/>
+      <circle cx="276" cy="64" r="1.4" fill="#e0f2fe" opacity="0.75"/>
+      <circle cx="40" cy="78" r="1.5" fill="#fef08a" opacity="0.7"/>
+      <circle cx="232" cy="24" r="1.3" fill="#bae6fd" opacity="0.7"/>
+      <circle cx="96" cy="28" r="1.4" fill="#fef08a" opacity="0.65"/>
     `
     : `
-      <circle cx="160" cy="114" r="106" fill="url(#treeHaloGrad)" opacity="0.62"/>
-      <g opacity="0.55" fill="#ffffff">
-        <path d="M36 62 Q40 52 50 54 Q57 46 67 53 Q76 53 76 62 Z"/>
-        <path d="M244 74 Q247 66 256 68 Q262 61 271 67 Q279 67 279 74 Z"/>
+      <circle cx="160" cy="128" r="122" fill="url(#treeHaloGrad)" opacity="0.62"/>
+      <g opacity="0.52" fill="#ffffff">
+        <path d="M32 54 Q36 44 46 46 Q53 38 63 45 Q72 45 72 54 Z"/>
+        <path d="M244 62 Q247 54 256 56 Q262 49 271 55 Q279 55 279 62 Z"/>
+        <path d="M124 30 Q127 24 134 25 Q139 20 146 25 Q152 25 152 30 Z" opacity="0.7"/>
       </g>
     `;
 
+  // Progressive vertical growth across Lv.1 ~ Lv.12 (ground sits at y = 264)
   let trunkSvg = '';
   let canopySvg = '';
+  let canopyShiftY = 46;
+  let hollowY = 228;
+  let starY = 58;
 
   if (stage === 1) {
-    // Stage 1: Cute sprouting seed/acorn with dewy twin leaves
+    // Lv.1: Tiny sprouting seed/acorn on the meadow (~68px tall)
+    canopyShiftY = 66;
+    hollowY = 246;
+    starY = 178;
     trunkSvg = `
-      <ellipse cx="160" cy="210" rx="18" ry="6" fill="#7c5234" opacity="0.45"/>
-      <ellipse cx="160" cy="206" rx="11" ry="8" fill="url(#trunkGrad)"/>
-      <path d="M160 202 Q158 180 160 162" stroke="#4d8b31" stroke-width="5.5" stroke-linecap="round" fill="none"/>
-      <path d="M160 176 Q165 168 171 164" stroke="#65a30d" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+      <ellipse cx="160" cy="258" rx="18" ry="6" fill="#7c5234" opacity="0.45"/>
+      <ellipse cx="160" cy="254" rx="11" ry="8" fill="url(#trunkGrad)"/>
+      <path d="M160 250 Q158 228 160 210" stroke="#4d8b31" stroke-width="5.5" stroke-linecap="round" fill="none"/>
+      <path d="M160 224 Q165 216 171 212" stroke="#65a30d" stroke-width="2.5" stroke-linecap="round" fill="none"/>
     `;
     canopySvg = `
       <g>
-        <path d="M159 166 C142 162 128 150 132 138 C144 138 156 150 159 166 Z" fill="${pal.light}"/>
-        <path d="M158 164 Q146 153 137 143" stroke="${pal.deep}" stroke-width="1.4" fill="none" opacity="0.55"/>
-        <path d="M161 164 C178 158 192 146 187 134 C174 135 164 148 161 164 Z" fill="${pal.main}"/>
-        <path d="M162 162 Q173 151 182 140" stroke="${pal.deep}" stroke-width="1.4" fill="none" opacity="0.55"/>
-        <circle cx="144" cy="147" r="2.2" fill="#ffffff" opacity="0.65"/>
+        <path d="M159 214 C142 210 128 198 132 186 C144 186 156 198 159 214 Z" fill="${pal.light}"/>
+        <path d="M158 212 Q146 201 137 191" stroke="${pal.deep}" stroke-width="1.4" fill="none" opacity="0.55"/>
+        <path d="M161 212 C178 206 192 194 187 182 C174 183 164 196 161 212 Z" fill="${pal.main}"/>
+        <path d="M162 210 Q173 199 182 188" stroke="${pal.deep}" stroke-width="1.4" fill="none" opacity="0.55"/>
+        <circle cx="144" cy="195" r="2.2" fill="#ffffff" opacity="0.65"/>
       </g>
     `;
   } else if (stage === 2) {
-    // Stage 2: Graceful young sapling
+    // Lv.2: Graceful young sapling (~116px tall)
+    canopyShiftY = 48;
+    hollowY = 232;
+    starY = 114;
     trunkSvg = `
-      <path d="M148 214 Q155 186 155 138 L166 138 Q166 186 174 214 Q161 217 148 214 Z" fill="url(#trunkGrad)"/>
-      <path d="M157 166 Q142 154 130 144" stroke="#7c5234" stroke-width="5" stroke-linecap="round" fill="none"/>
-      <path d="M164 156 Q178 146 190 136" stroke="#7c5234" stroke-width="5" stroke-linecap="round" fill="none"/>
-      <path d="M159 194 Q161 174 160 154" stroke="#b07c52" stroke-width="1.8" stroke-linecap="round" opacity="0.45" fill="none"/>
+      <path d="M148 262 Q155 234 155 186 L166 186 Q166 234 174 262 Q161 265 148 262 Z" fill="url(#trunkGrad)"/>
+      <path d="M157 214 Q142 202 130 192" stroke="#7c5234" stroke-width="5" stroke-linecap="round" fill="none"/>
+      <path d="M164 204 Q178 194 190 184" stroke="#7c5234" stroke-width="5" stroke-linecap="round" fill="none"/>
+      <path d="M159 242 Q161 222 160 202" stroke="#b07c52" stroke-width="1.8" stroke-linecap="round" opacity="0.45" fill="none"/>
     `;
     canopySvg = `
       <g>
-        <circle cx="128" cy="134" r="26" fill="${pal.deep}"/>
-        <circle cx="192" cy="130" r="25" fill="${pal.deep}"/>
-        <circle cx="160" cy="112" r="38" fill="${pal.main}"/>
-        <circle cx="136" cy="124" r="24" fill="${pal.light}"/>
-        <circle cx="182" cy="122" r="23" fill="${pal.light}"/>
-        <circle cx="156" cy="98"  r="22" fill="${pal.hi}" opacity="0.48"/>
-        <circle cx="148" cy="108" r="14" fill="${pal.hi}" opacity="0.28"/>
+        <circle cx="128" cy="182" r="26" fill="${pal.deep}"/>
+        <circle cx="192" cy="178" r="25" fill="${pal.deep}"/>
+        <circle cx="160" cy="160" r="38" fill="${pal.main}"/>
+        <circle cx="136" cy="172" r="24" fill="${pal.light}"/>
+        <circle cx="182" cy="170" r="23" fill="${pal.light}"/>
+        <circle cx="156" cy="146" r="22" fill="${pal.hi}" opacity="0.48"/>
+        <circle cx="148" cy="156" r="14" fill="${pal.hi}" opacity="0.28"/>
       </g>
     `;
   } else {
-    // Levels 3 ~ 8: Full storybook canopy evolving with blossoms (Lv.4), fruits (Lv.5), starlight (Lv.6), rainbow arch (Lv.7), world tree crown aura (Lv.8)
-    const sc = stage === 3 ? 0.93 : stage === 4 ? 0.98 : stage <= 6 ? 1.03 : 1.07;
+    // Lv.3 ~ Lv.12: Progressively taller trunk & rising canopy!
+    // extraH grows smoothly from 0px (Lv.3) up to +50px (Lv.12), plus a towering upper crown spire at Lv.8+
+    const heightMap = [0, 0, 0, 0, 6, 12, 18, 24, 30, 35, 40, 45, 50];
+    const extraH = heightMap[Math.min(stage, 12)] || 0;
+    const dy = 46 - extraH; // canopy vertical offset: +46 at Lv.3 -> -4 at Lv.12
+    const trunkTopY = 178 - extraH;
+    const boughBaseY = 202 - extraH;
+    const trunkHalf = stage >= 10 ? 15 : stage >= 8 ? 14 : 13;
+    const rootSpread = stage >= 10 ? 32 : stage >= 8 ? 29 : 26;
+    const sc =
+      stage === 3 ? 0.91
+      : stage === 4 ? 0.95
+      : stage <= 6 ? 0.99
+      : stage <= 8 ? 1.02
+      : stage <= 10 ? 1.04
+      : 1.06;
+
+    canopyShiftY = dy;
+    hollowY = Math.round(228 - extraH * 0.45);
+    starY = stage >= 8 ? Math.max(20, 32 + dy) : Math.max(24, 42 + dy);
+
+    // Extra lower side twig for tall giant trunks (Lv.8+)
+    const lowerSideBranch = stage >= 8
+      ? `
+        <path d="M${160 - trunkHalf + 2} ${hollowY + 6} Q${136} ${hollowY - 6} ${124} ${hollowY - 12}"
+              stroke="#6f4425" stroke-width="5.5" stroke-linecap="round" fill="none"/>
+        <ellipse cx="121" cy="${hollowY - 15}" rx="12" ry="8" fill="${pal.main}"/>
+        <ellipse cx="118" cy="${hollowY - 17}" rx="7" ry="4.5" fill="${pal.light}"/>
+      `
+      : '';
+
     trunkSvg = `
-      <path d="M134 215 C144 204 148 184 147 132 L173 132 C172 184 177 204 188 215 C177 217 170 214 164 211 C158 216 146 218 134 215 Z" fill="url(#trunkGrad)"/>
-      <!-- Left & Right Boughs -->
-      <path d="M150 156 Q128 142 108 124" stroke="#6f4425" stroke-width="10" stroke-linecap="round" fill="none"/>
-      <path d="M169 148 Q194 136 216 122" stroke="#6f4425" stroke-width="9.5" stroke-linecap="round" fill="none"/>
-      <path d="M160 144 Q158 124 152 108" stroke="#6f4425" stroke-width="7" stroke-linecap="round" fill="none"/>
+      <path d="M${160 - rootSpread} 264
+               C${160 - trunkHalf - 5} 252 ${160 - trunkHalf + 1} ${228 - extraH * 0.4} ${160 - trunkHalf} ${trunkTopY}
+               L${160 + trunkHalf} ${trunkTopY}
+               C${160 + trunkHalf - 1} ${228 - extraH * 0.4} ${160 + trunkHalf + 5} 252 ${160 + rootSpread} 264
+               C${160 + rootSpread - 11} 266 170 263 164 260
+               C158 265 146 267 ${160 - rootSpread} 264 Z"
+            fill="url(#trunkGrad)"/>
+      <!-- Left & Right Boughs rising with tree height -->
+      <path d="M150 ${boughBaseY} Q128 ${boughBaseY - 14} 108 ${boughBaseY - 32}" stroke="#6f4425" stroke-width="10" stroke-linecap="round" fill="none"/>
+      <path d="M169 ${boughBaseY - 8} Q194 ${boughBaseY - 20} 216 ${boughBaseY - 34}" stroke="#6f4425" stroke-width="9.5" stroke-linecap="round" fill="none"/>
+      <path d="M160 ${boughBaseY - 12} Q158 ${boughBaseY - 34} 152 ${boughBaseY - 50}" stroke="#6f4425" stroke-width="7" stroke-linecap="round" fill="none"/>
+      ${lowerSideBranch}
       <!-- Bark Highlights & Cozy Tree Hollow -->
-      <path d="M153 200 Q155 178 154 154" stroke="#b9875d" stroke-width="2" stroke-linecap="round" opacity="0.45" fill="none"/>
-      <path d="M166 202 Q165 182 167 162" stroke="#472814" stroke-width="1.8" stroke-linecap="round" opacity="0.35" fill="none"/>
-      <ellipse cx="160" cy="176" rx="7" ry="9.5" fill="#3f2312"/>
-      <ellipse cx="159.5" cy="176" rx="5" ry="7.2" fill="#261409"/>
-      <path d="M165.5 171 Q168.5 176 165.5 182" stroke="#b9875d" stroke-width="1.4" fill="none" opacity="0.5"/>
+      <path d="M153 250 Q155 ${224 - extraH * 0.35} 154 ${trunkTopY + 18}" stroke="#b9875d" stroke-width="2" stroke-linecap="round" opacity="0.45" fill="none"/>
+      <path d="M166 252 Q165 ${228 - extraH * 0.35} 167 ${trunkTopY + 24}" stroke="#472814" stroke-width="1.8" stroke-linecap="round" opacity="0.35" fill="none"/>
+      <ellipse cx="160" cy="${hollowY}" rx="7" ry="9.5" fill="#3f2312"/>
+      <ellipse cx="159.5" cy="${hollowY}" rx="5" ry="7.2" fill="#261409"/>
+      <path d="M165.5 ${hollowY - 5} Q168.5 ${hollowY} 165.5 ${hollowY + 6}" stroke="#b9875d" stroke-width="1.4" fill="none" opacity="0.5"/>
     `;
 
     // Lv.4+ Blossoms
@@ -926,6 +974,7 @@ function renderGrowthTree() {
         ${drawBlossom(104, 126, 3.8, pal.blossomB)}
         ${drawBlossom(214, 118, 4.2, pal.blossomA)}
         ${drawBlossom(150, 74,  4.0, pal.blossomB)}
+        ${stage >= 8 ? drawBlossom(160, 52, 4.2, pal.blossomA) : ''}
       `
       : '';
 
@@ -950,7 +999,7 @@ function renderGrowthTree() {
     // Lv.6+ Starlight Spirit Halo & Sparkles
     const starlightAura = stage >= 6
       ? `
-        <circle cx="160" cy="100" r="88" fill="none" stroke="#fde047" stroke-width="1.6" stroke-dasharray="4 6" opacity="0.5" class="tree-glow"/>
+        <circle cx="160" cy="96" r="88" fill="none" stroke="#fde047" stroke-width="1.6" stroke-dasharray="4 6" opacity="0.5" class="tree-glow"/>
         <g fill="#fef08a" class="tree-glow">
           <path d="M84 68 L86 73 L91 75 L86 77 L84 82 L82 77 L77 75 L82 73 Z"/>
           <path d="M236 62 L237.8 66.5 L242 68 L237.8 69.5 L236 74 L234.2 69.5 L230 68 L234.2 66.5 Z"/>
@@ -960,10 +1009,10 @@ function renderGrowthTree() {
       `
       : '';
 
-    // Lv.7+ Pastel Rainbow Arch Behind Canopy
+    // Lv.7+ Pastel Rainbow Arch Behind Canopy (rides upward with canopy)
     const rainbowArch = stage >= 7
       ? `
-        <g opacity="0.55" fill="none" stroke-linecap="round">
+        <g transform="translate(0 ${dy})" opacity="0.55" fill="none" stroke-linecap="round">
           <path d="M44 150 A116 116 0 0 1 276 150" stroke="#fb7185" stroke-width="5"/>
           <path d="M49 150 A111 111 0 0 1 271 150" stroke="#fbbf24" stroke-width="5"/>
           <path d="M54 150 A106 106 0 0 1 266 150" stroke="#4ade80" stroke-width="5"/>
@@ -973,21 +1022,83 @@ function renderGrowthTree() {
       `
       : '';
 
-    // Lv.8 Legendary World Tree Outer Celestial Ring
-    const worldTreeRing = stage >= 8
+    // Lv.8+ Forest Giant: Taller Upper Crown Spire + Graceful Hanging Ivy Vines
+    const upperCrownTier = stage >= 8
       ? `
-        <circle cx="160" cy="102" r="98" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="2 7" opacity="0.55" class="tree-glow"/>
-        <circle cx="160" cy="102" r="78" fill="url(#treeHaloGrad)" opacity="0.45"/>
+        <circle cx="136" cy="64" r="24" fill="${pal.deep}"/>
+        <circle cx="184" cy="64" r="24" fill="${pal.deep}"/>
+        <circle cx="160" cy="54" r="30" fill="${pal.main}"/>
+        <circle cx="144" cy="58" r="20" fill="${pal.light}"/>
+        <circle cx="176" cy="58" r="19" fill="${pal.light}"/>
+        <ellipse cx="156" cy="42" rx="15" ry="9" fill="${pal.hi}" opacity="0.52"/>
+        <!-- Hanging sunlit vines -->
+        <path d="M96 140 Q94 156 97 170 M103 144 Q101 154 103 163 M224 138 Q226 155 223 169"
+              stroke="${pal.light}" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.85"/>
+        <circle cx="96" cy="152" r="2.6" fill="${pal.light}"/>
+        <circle cx="97" cy="166" r="2.2" fill="${pal.hi}"/>
+        <circle cx="224" cy="150" r="2.6" fill="${pal.light}"/>
+        <circle cx="223" cy="164" r="2.2" fill="${pal.hi}"/>
+      `
+      : '';
+
+    // Lv.9+ Cloud-Piercing Giant: Soft Fluffy Clouds Drifting Around Mid-Height
+    const cloudBelt = stage >= 9
+      ? `
+        <g transform="translate(0 ${dy})" opacity="0.82" fill="#ffffff">
+          <g class="tree-float" style="animation-delay:0.4s;">
+            <path d="M22 162 Q28 148 42 151 Q51 141 64 149 Q75 148 79 162 Z"/>
+            <path d="M242 154 Q248 141 262 144 Q271 135 284 143 Q295 142 299 154 Z"/>
+          </g>
+        </g>
+      `
+      : '';
+
+    // Lv.10+ Crystal Star Crown: Glowing Floating Diamond Crystals Around Crown
+    const drawCrystal = (cx, cy, c1, c2, scale = 1) => `
+      <g transform="translate(${cx} ${cy}) scale(${scale})">
+        <g class="tree-glow">
+          <polygon points="0,-10 6,0 0,10 -6,0" fill="${c1}" stroke="#ffffff" stroke-width="0.9"/>
+          <polygon points="0,-10 6,0 0,2" fill="${c2}" opacity="0.7"/>
+        </g>
+      </g>
+    `;
+    const crystalAccents = stage >= 10
+      ? `
+        ${drawCrystal(82,  92,  '#67e8f9', '#e0f2fe', 0.95)}
+        ${drawCrystal(238, 86,  '#c4b5fd', '#f5f3ff', 0.95)}
+        ${drawCrystal(106, 48,  '#f9a8d4', '#fdf2f8', 0.8)}
+        ${drawCrystal(214, 48,  '#67e8f9', '#ecfeff', 0.8)}
+      `
+      : '';
+
+    // Lv.11+ Galaxy Guardian Tree: Tilted Glowing Starlight Orbit Ring
+    const galaxyOrbit = stage >= 11
+      ? `
+        <g transform="rotate(-14 160 88)">
+          <ellipse cx="160" cy="88" rx="108" ry="30" fill="none" stroke="url(#galaxyRingGrad)" stroke-width="2.6" stroke-dasharray="10 6" opacity="0.72" class="tree-glow"/>
+          <circle cx="56"  cy="94" r="3.4" fill="#fef08a" class="tree-glow"/>
+          <circle cx="264" cy="82" r="3.2" fill="#7dd3fc" class="tree-glow"/>
+          <circle cx="212" cy="114" r="2.4" fill="#f9a8d4" class="tree-glow"/>
+        </g>
+      `
+      : '';
+
+    // Lv.12 Legendary World Tree: Double Celestial Golden Halo & Crown Sparkles
+    const worldTreeRing = stage >= 12
+      ? `
+        <circle cx="160" cy="86" r="102" fill="none" stroke="#fde047" stroke-width="1.8" stroke-dasharray="3 6" opacity="0.68" class="tree-glow"/>
+        <circle cx="160" cy="86" r="92"  fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="2 7" opacity="0.6" class="tree-glow"/>
+        <circle cx="160" cy="86" r="78"  fill="url(#treeHaloGrad)" opacity="0.52"/>
         <g fill="#fde047" class="tree-glow">
-          <path d="M114 42 L115.6 46 L119.5 47.5 L115.6 49 L114 53 L112.4 49 L108.5 47.5 L112.4 46 Z"/>
-          <path d="M206 42 L207.6 46 L211.5 47.5 L207.6 49 L206 53 L204.4 49 L200.5 47.5 L204.4 46 Z"/>
+          <path d="M114 26 L115.8 30.5 L120 32 L115.8 33.5 L114 38 L112.2 33.5 L108 32 L112.2 30.5 Z"/>
+          <path d="M206 26 L207.8 30.5 L212 32 L207.8 33.5 L206 38 L204.2 33.5 L200 32 L204.2 30.5 Z"/>
         </g>
       `
       : '';
 
     const snowCaps = theme === 'christmas'
       ? `
-        <path d="M126 56 Q160 40 194 56 Q182 64 160 58 Q138 64 126 56 Z" fill="#ffffff" opacity="0.88"/>
+        <path d="M126 ${stage >= 8 ? 40 : 56} Q160 ${stage >= 8 ? 24 : 40} 194 ${stage >= 8 ? 40 : 56} Q182 ${stage >= 8 ? 48 : 64} 160 ${stage >= 8 ? 42 : 58} Q138 ${stage >= 8 ? 48 : 64} 126 ${stage >= 8 ? 40 : 56} Z" fill="#ffffff" opacity="0.88"/>
         <path d="M84 102 Q104 90 124 102 Q112 108 84 102 Z" fill="#ffffff" opacity="0.78"/>
         <path d="M196 100 Q216 88 236 100 Q222 106 196 100 Z" fill="#ffffff" opacity="0.78"/>
       `
@@ -995,39 +1106,45 @@ function renderGrowthTree() {
 
     canopySvg = `
       ${rainbowArch}
-      <g transform="translate(160 112) scale(${sc}) translate(-160 -112)">
-        ${worldTreeRing}
-        ${starlightAura}
-        <!-- Deep Back Shadow Foliage -->
-        <circle cx="106" cy="124" r="36" fill="${pal.deep}"/>
-        <circle cx="214" cy="122" r="36" fill="${pal.deep}"/>
-        <circle cx="160" cy="130" r="42" fill="${pal.deep}"/>
-        <circle cx="122" cy="88"  r="34" fill="${pal.deep}"/>
-        <circle cx="198" cy="88"  r="34" fill="${pal.deep}"/>
+      ${cloudBelt}
+      <g transform="translate(0 ${dy})">
+        <g transform="translate(160 112) scale(${sc}) translate(-160 -112)">
+          ${worldTreeRing}
+          ${galaxyOrbit}
+          ${starlightAura}
+          <!-- Deep Back Shadow Foliage -->
+          <circle cx="106" cy="124" r="36" fill="${pal.deep}"/>
+          <circle cx="214" cy="122" r="36" fill="${pal.deep}"/>
+          <circle cx="160" cy="130" r="42" fill="${pal.deep}"/>
+          <circle cx="122" cy="88"  r="34" fill="${pal.deep}"/>
+          <circle cx="198" cy="88"  r="34" fill="${pal.deep}"/>
 
-        <!-- Main Lush Canopy -->
-        <circle cx="110" cy="116" r="34" fill="${pal.main}"/>
-        <circle cx="210" cy="115" r="34" fill="${pal.main}"/>
-        <circle cx="160" cy="88"  r="46" fill="${pal.main}"/>
-        <circle cx="130" cy="100" r="34" fill="${pal.main}"/>
-        <circle cx="190" cy="100" r="34" fill="${pal.main}"/>
-        <circle cx="160" cy="118" r="38" fill="${pal.main}"/>
+          <!-- Main Lush Canopy -->
+          <circle cx="110" cy="116" r="34" fill="${pal.main}"/>
+          <circle cx="210" cy="115" r="34" fill="${pal.main}"/>
+          <circle cx="160" cy="88"  r="46" fill="${pal.main}"/>
+          <circle cx="130" cy="100" r="34" fill="${pal.main}"/>
+          <circle cx="190" cy="100" r="34" fill="${pal.main}"/>
+          <circle cx="160" cy="118" r="38" fill="${pal.main}"/>
 
-        <!-- Sunlit Upper Leaf Clusters -->
-        <circle cx="136" cy="86"  r="26" fill="${pal.light}"/>
-        <circle cx="182" cy="84"  r="24" fill="${pal.light}"/>
-        <circle cx="112" cy="108" r="22" fill="${pal.light}"/>
-        <circle cx="204" cy="106" r="21" fill="${pal.light}"/>
-        <circle cx="158" cy="104" r="24" fill="${pal.light}"/>
+          <!-- Sunlit Upper Leaf Clusters -->
+          <circle cx="136" cy="86"  r="26" fill="${pal.light}"/>
+          <circle cx="182" cy="84"  r="24" fill="${pal.light}"/>
+          <circle cx="112" cy="108" r="22" fill="${pal.light}"/>
+          <circle cx="204" cy="106" r="21" fill="${pal.light}"/>
+          <circle cx="158" cy="104" r="24" fill="${pal.light}"/>
 
-        <!-- Delicate Sun Highlights -->
-        <ellipse cx="144" cy="70" rx="20" ry="12" fill="${pal.hi}" opacity="0.45"/>
-        <ellipse cx="186" cy="76" rx="14" ry="9"  fill="${pal.hi}" opacity="0.36"/>
-        <ellipse cx="116" cy="98" rx="12" ry="8"  fill="${pal.hi}" opacity="0.3"/>
+          <!-- Delicate Sun Highlights -->
+          <ellipse cx="144" cy="70" rx="20" ry="12" fill="${pal.hi}" opacity="0.45"/>
+          <ellipse cx="186" cy="76" rx="14" ry="9"  fill="${pal.hi}" opacity="0.36"/>
+          <ellipse cx="116" cy="98" rx="12" ry="8"  fill="${pal.hi}" opacity="0.3"/>
 
-        ${snowCaps}
-        ${blossomsSvg}
-        ${fruitsSvg}
+          ${upperCrownTier}
+          ${snowCaps}
+          ${blossomsSvg}
+          ${fruitsSvg}
+          ${crystalAccents}
+        </g>
       </g>
     `;
   }
@@ -1041,12 +1158,12 @@ function renderGrowthTree() {
   if (isOn('flowers', 60)) {
     accSvg += `
       <g>
-        <path d="M56 218 Q54 206 58 198 M72 220 Q74 210 70 202 M248 218 Q246 207 250 198 M264 218 Q267 209 263 202"
+        <path d="M56 266 Q54 254 58 246 M72 268 Q74 258 70 250 M248 266 Q246 255 250 246 M264 266 Q267 257 263 250"
               stroke="#4d8b31" stroke-width="2" stroke-linecap="round" fill="none"/>
-        ${drawBlossom(58, 196, 4.6, '#ffffff', '#facc15')}
-        ${drawBlossom(70, 202, 3.8, '#fbcfe8', '#f59e0b')}
-        ${drawBlossom(250, 196, 4.5, '#fef08a', '#f97316')}
-        ${drawBlossom(263, 202, 3.8, '#ffffff', '#facc15')}
+        ${drawBlossom(58, 244, 4.6, '#ffffff', '#facc15')}
+        ${drawBlossom(70, 250, 3.8, '#fbcfe8', '#f59e0b')}
+        ${drawBlossom(250, 244, 4.5, '#fef08a', '#f97316')}
+        ${drawBlossom(263, 250, 3.8, '#ffffff', '#facc15')}
       </g>
     `;
   }
@@ -1054,7 +1171,7 @@ function renderGrowthTree() {
   // 2. 120次: 🐦 森林知更鳥窩 (Woven Twig Nest + Cute Illustrated Robin)
   if (isOn('bird', 120)) {
     accSvg += `
-      <g transform="translate(198, 128)">
+      <g transform="translate(198, ${128 + canopyShiftY})">
         <!-- Twig Nest -->
         <path d="M-15 6 Q0 16 15 6 L12 13 Q0 19 -12 13 Z" fill="#92400e"/>
         <ellipse cx="0" cy="6" rx="15" ry="5" fill="#78350f"/>
@@ -1082,7 +1199,7 @@ function renderGrowthTree() {
       { x: 206, y: 122, c: '#fb923c' },
     ];
     accSvg += `
-      <g>
+      <g transform="translate(0, ${canopyShiftY})">
         <path d="M98 112 Q160 152 222 110" fill="none" stroke="#fef3c7" stroke-width="1.6" opacity="0.85"/>
         ${bulbs
           .map(
@@ -1101,7 +1218,7 @@ function renderGrowthTree() {
   // 4. 240次: 🐱 樹下看書的小橘貓 (Custom Illustrated Orange Tabby Reading a Book)
   if (isOn('cat', 240)) {
     accSvg += `
-      <g transform="translate(106, 198)">
+      <g transform="translate(104, 246)">
         <!-- Shadow -->
         <ellipse cx="4" cy="14" rx="22" ry="4.5" fill="#1f3b1e" opacity="0.22"/>
         <!-- Curled Tail -->
@@ -1138,7 +1255,7 @@ function renderGrowthTree() {
   // 5. 300次: 🎀 彩虹祈願風鈴 (Swaying Glass Furin Wind Chime + Ribbon)
   if (isOn('chime', 300)) {
     accSvg += `
-      <g transform="translate(222, 138)">
+      <g transform="translate(222, ${138 + canopyShiftY})">
         <g class="tree-sway">
           <line x1="0" y1="0" x2="0" y2="10" stroke="#d97706" stroke-width="1.5"/>
           <!-- Pastel Bow -->
@@ -1158,7 +1275,7 @@ function renderGrowthTree() {
   // 6. 360次: 🦋 飛舞小蝴蝶 (Pair of Illustrated Fluttering Butterflies)
   if (isOn('butterfly', 360)) {
     accSvg += `
-      <g transform="translate(76, 84)">
+      <g transform="translate(74, ${84 + canopyShiftY})">
         <g class="tree-flutter">
           <ellipse cx="-6" cy="-3" rx="6.5" ry="4.5" transform="rotate(-24 -6 -3)" fill="#38bdf8"/>
           <ellipse cx="6"  cy="-3" rx="6.5" ry="4.5" transform="rotate(24 6 -3)"  fill="#38bdf8"/>
@@ -1167,7 +1284,7 @@ function renderGrowthTree() {
           <ellipse cx="0" cy="0" rx="1.4" ry="5.5" fill="#1e293b"/>
         </g>
       </g>
-      <g transform="translate(242, 74) scale(0.88)">
+      <g transform="translate(244, ${74 + canopyShiftY}) scale(0.88)">
         <g class="tree-flutter" style="animation-delay:1.1s;">
           <ellipse cx="-6" cy="-3" rx="6.5" ry="4.5" transform="rotate(-24 -6 -3)" fill="#fbbf24"/>
           <ellipse cx="6"  cy="-3" rx="6.5" ry="4.5" transform="rotate(24 6 -3)"  fill="#fbbf24"/>
@@ -1182,7 +1299,7 @@ function renderGrowthTree() {
   // 7. 420次: 🍄 奇幻蘑菇小屋 (Storybook Red-Cap Fairy Mushroom Cottage)
   if (isOn('mushroom', 420)) {
     accSvg += `
-      <g transform="translate(216, 198)">
+      <g transform="translate(218, 246)">
         <ellipse cx="0" cy="14" rx="19" ry="4.5" fill="#1f3b1e" opacity="0.22"/>
         <!-- Cream Cottage Stem -->
         <path d="M-11 13 Q-12 2 -8 -5 L8 -5 Q12 2 11 13 Z" fill="#fef3c7" stroke="#d6b888" stroke-width="1"/>
@@ -1207,17 +1324,19 @@ function renderGrowthTree() {
     `;
   }
 
-  // 8. 480次: ⭐ 樹頂金色許願星 (Radiant Golden Wishing Star Crown)
+  // 8. 480次: ⭐ 樹頂金色許願星 (Radiant Golden Wishing Star Crown, rises with tree peak)
   if (isOn('topstar', 480)) {
     accSvg += `
-      <g transform="translate(160, 28)" class="tree-glow">
-        <circle cx="0" cy="0" r="21" fill="#fde047" opacity="0.26"/>
-        <circle cx="0" cy="0" r="13" fill="#fef08a" opacity="0.38"/>
-        <polygon points="0,-14 3.8,-4.6 14,-4.2 6,2 8.8,12 0,6.2 -8.8,12 -6,2 -14,-4.2 -3.8,-4.6"
-                 fill="url(#starGoldGrad)" stroke="#f59e0b" stroke-width="1.2" stroke-linejoin="round"/>
-        <polygon points="0,-10 2.2,-3.4 9,-3 3.8,1.2 5.4,8 0,4.2" fill="#fffbeb" opacity="0.5"/>
-        <path d="M-24 8 L-22.5 11.5 L-19 13 L-22.5 14.5 L-24 18 L-25.5 14.5 L-29 13 L-25.5 11.5 Z" fill="#fde047"/>
-        <path d="M25 6 L26.2 9 L29 10.2 L26.2 11.4 L25 14.4 L23.8 11.4 L21 10.2 L23.8 9 Z" fill="#fef08a"/>
+      <g transform="translate(160, ${starY})">
+        <g class="tree-glow">
+          <circle cx="0" cy="0" r="21" fill="#fde047" opacity="0.26"/>
+          <circle cx="0" cy="0" r="13" fill="#fef08a" opacity="0.38"/>
+          <polygon points="0,-14 3.8,-4.6 14,-4.2 6,2 8.8,12 0,6.2 -8.8,12 -6,2 -14,-4.2 -3.8,-4.6"
+                   fill="url(#starGoldGrad)" stroke="#f59e0b" stroke-width="1.2" stroke-linejoin="round"/>
+          <polygon points="0,-10 2.2,-3.4 9,-3 3.8,1.2 5.4,8 0,4.2" fill="#fffbeb" opacity="0.5"/>
+          <path d="M-24 8 L-22.5 11.5 L-19 13 L-22.5 14.5 L-24 18 L-25.5 14.5 L-29 13 L-25.5 11.5 Z" fill="#fde047"/>
+          <path d="M25 6 L26.2 9 L29 10.2 L26.2 11.4 L25 14.4 L23.8 11.4 L21 10.2 L23.8 9 Z" fill="#fef08a"/>
+        </g>
       </g>
     `;
   }
@@ -1225,7 +1344,7 @@ function renderGrowthTree() {
   // 9. 540次: 🐿️ 抱松果的小松鼠 (Fluffy Red-Brown Squirrel Perched on Left Bough)
   if (isOn('squirrel', 540)) {
     accSvg += `
-      <g transform="translate(124, 134)">
+      <g transform="translate(122, ${134 + canopyShiftY})">
         <!-- Fluffy Curled Tail -->
         <path d="M-5 4 C-18 2 -20 -14 -9 -15 C-3 -15 -3 -7 -7 -6" fill="#c2591a"/>
         <path d="M-7 2 C-14 0 -15 -10 -9 -11" fill="#ea8a46" opacity="0.6"/>
@@ -1248,13 +1367,13 @@ function renderGrowthTree() {
   // 10. 600次: 🪵 樹下木頭盪鞦韆 (Swaying Wooden Rope Swing Hanging from Left Branch)
   if (isOn('swing', 600)) {
     accSvg += `
-      <g transform="translate(78, 128)">
+      <g transform="translate(78, ${128 + canopyShiftY})">
         <g class="tree-sway" style="animation-delay:0.6s;">
-          <line x1="-8" y1="0" x2="-9" y2="39" stroke="#d4a373" stroke-width="1.5"/>
-          <line x1="8"  y1="0" x2="9"  y2="39" stroke="#d4a373" stroke-width="1.5"/>
-          <rect x="-14" y="38" width="28" height="5.5" rx="2.5" fill="#9c6644" stroke="#7f4f24" stroke-width="1"/>
-          <circle cx="-9" cy="39" r="1.3" fill="#fef3c7"/>
-          <circle cx="9"  cy="39" r="1.3" fill="#fef3c7"/>
+          <line x1="-8" y1="0" x2="-9" y2="42" stroke="#d4a373" stroke-width="1.5"/>
+          <line x1="8"  y1="0" x2="9"  y2="42" stroke="#d4a373" stroke-width="1.5"/>
+          <rect x="-14" y="41" width="28" height="5.5" rx="2.5" fill="#9c6644" stroke="#7f4f24" stroke-width="1"/>
+          <circle cx="-9" cy="42" r="1.3" fill="#fef3c7"/>
+          <circle cx="9"  cy="42" r="1.3" fill="#fef3c7"/>
         </g>
       </g>
     `;
@@ -1263,7 +1382,7 @@ function renderGrowthTree() {
   // 11. 660次: 🦉 樹洞裡的貓頭鷹 (Cozy Little Owl Peeking from Center Tree Hollow)
   if (isOn('owl', 660)) {
     accSvg += `
-      <g transform="translate(160, 177)">
+      <g transform="translate(160, ${hollowY + 1})">
         <ellipse cx="0" cy="1" rx="5.2" ry="6.2" fill="#8b5e3c"/>
         <ellipse cx="0" cy="3" rx="3.5" ry="3.8" fill="#fde68a"/>
         <!-- Ear Tufts -->
@@ -1293,7 +1412,67 @@ function renderGrowthTree() {
         </g>
       </g>
     `;
-    accSvg += drawLantern(44, 42, 0.92, 0) + drawLantern(276, 46, 0.85, 1.5);
+    accSvg += drawLantern(40, 44, 0.9, 0) + drawLantern(280, 50, 0.84, 1.5);
+  }
+
+  // 13. 780次: 🎈 雲端彩色熱氣球 (Colorful Striped Hot-Air Balloon Floating High in the Sky)
+  if (isOn('balloon', 780)) {
+    accSvg += `
+      <g transform="translate(54, 108)">
+        <g class="tree-float" style="animation-delay:0.8s;">
+          <!-- Balloon Envelope -->
+          <path d="M0 -20 C13 -20 16 -6 10 5 C7 10 4 12 4 14 L-4 14 C-4 12 -7 10 -10 5 C-16 -6 -13 -20 0 -20 Z"
+                fill="#fb7185" stroke="#be123c" stroke-width="0.9"/>
+          <!-- Golden Center Stripe -->
+          <path d="M0 -20 C6 -20 7 -6 4 5 C3 10 2 12 2 14 L-2 14 C-2 12 -3 10 -4 5 C-7 -6 -6 -20 0 -20 Z"
+                fill="#fde047"/>
+          <!-- Sky-Blue Accent Band -->
+          <path d="M-12 -5 Q0 0 12 -5 L11 0 Q0 5 -11 0 Z" fill="#38bdf8" opacity="0.92"/>
+          <!-- Highlight -->
+          <path d="M-7 -15 Q-10 -9 -8 -2" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.6"/>
+          <!-- Ropes & Wicker Basket -->
+          <line x1="-3.5" y1="14" x2="-4" y2="20" stroke="#92400e" stroke-width="1"/>
+          <line x1="3.5"  y1="14" x2="4"  y2="20" stroke="#92400e" stroke-width="1"/>
+          <rect x="-5.5" y="19.5" width="11" height="7" rx="1.8" fill="#d97706" stroke="#78350f" stroke-width="0.9"/>
+          <line x1="-5" y1="22.8" x2="5" y2="22.8" stroke="#fef3c7" stroke-width="0.8" opacity="0.7"/>
+        </g>
+      </g>
+    `;
+  }
+
+  // 14. 840次: 🌙 星月黃金吊飾 (Swaying Golden Crescent Moon & Hanging Star Charm)
+  if (isOn('mooncharm', 840)) {
+    accSvg += `
+      <g transform="translate(248, ${114 + canopyShiftY})">
+        <g class="tree-sway" style="animation-delay:1.2s;">
+          <line x1="0" y1="0" x2="0" y2="12" stroke="#f59e0b" stroke-width="1.3"/>
+          <circle cx="0" cy="18" r="12" fill="#fde047" opacity="0.22"/>
+          <!-- Golden Crescent Moon -->
+          <path d="M3 10 A9 9 0 1 0 3 27 A6.8 6.8 0 1 1 3 10 Z" fill="url(#starGoldGrad)" stroke="#d97706" stroke-width="0.9"/>
+          <!-- Tiny Hanging Star -->
+          <line x1="1" y1="26" x2="1" y2="33" stroke="#fbbf24" stroke-width="1"/>
+          <polygon points="1,31 2.4,34.4 6,34.6 3.1,36.8 4.1,40.2 1,38.1 -2.1,40.2 -1.1,36.8 -4,34.6 -0.4,34.4"
+                   fill="#fef08a" stroke="#f59e0b" stroke-width="0.7"/>
+        </g>
+      </g>
+    `;
+  }
+
+  // 15. 900次: 🌠 夢幻許願流星雨 (Graceful Diagonal Shooting Stars Across Upper Sky)
+  if (isOn('meteors', 900)) {
+    const drawMeteor = (x, y, len, scale = 1, delay = 0) => `
+      <g transform="translate(${x}, ${y}) scale(${scale})">
+        <g class="tree-glow" style="animation-delay:${delay}s;">
+          <line x1="0" y1="0" x2="${len}" y2="${-len * 0.42}" stroke="url(#meteorTrail)" stroke-width="2.6" stroke-linecap="round"/>
+          <circle cx="0" cy="0" r="5" fill="#fef08a" opacity="0.35"/>
+          <path d="M0 -5 L1.3 -1.3 L5 0 L1.3 1.3 L0 5 L-1.3 1.3 L-5 0 L-1.3 -1.3 Z" fill="#ffffff"/>
+        </g>
+      </g>
+    `;
+    accSvg +=
+      drawMeteor(84, 34, 42, 0.95, 0) +
+      drawMeteor(214, 24, 46, 1.0, 0.9) +
+      drawMeteor(258, 86, 32, 0.78, 1.7);
   }
 
   document.getElementById('growthTreeSvg').innerHTML = `
@@ -1322,17 +1501,27 @@ function renderGrowthTree() {
         <stop offset="60%" stop-color="#fde047"/>
         <stop offset="100%" stop-color="#fffbeb"/>
       </linearGradient>
+      <linearGradient id="galaxyRingGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#38bdf8"/>
+        <stop offset="50%" stop-color="#c084fc"/>
+        <stop offset="100%" stop-color="#fde047"/>
+      </linearGradient>
+      <linearGradient id="meteorTrail" x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95"/>
+        <stop offset="50%" stop-color="#7dd3fc" stop-opacity="0.55"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+      </linearGradient>
     </defs>
 
     ${skyBackdrop}
 
-    <!-- Soft Layered Meadow Mound -->
-    <ellipse cx="160" cy="224" rx="134" ry="22" fill="${pal.hillA}" opacity="0.65"/>
-    <ellipse cx="160" cy="220" rx="112" ry="16" fill="${pal.hillB}" opacity="0.72"/>
-    <ellipse cx="160" cy="214" rx="44"  ry="6.5" fill="#1f3b1e" opacity="0.18"/>
+    <!-- Soft Layered Meadow Mound (anchored low at y=272 so the tree has sky to grow tall) -->
+    <ellipse cx="160" cy="272" rx="138" ry="24" fill="${pal.hillA}" opacity="0.65"/>
+    <ellipse cx="160" cy="268" rx="116" ry="17" fill="${pal.hillB}" opacity="0.72"/>
+    <ellipse cx="160" cy="262" rx="46"  ry="6.5" fill="#1f3b1e" opacity="0.18"/>
 
     <!-- Tiny Grass Blades -->
-    <path d="M84 214 L81 206 M86 214 L88 208 M234 214 L232 207 M237 214 L240 208"
+    <path d="M84 262 L81 254 M86 262 L88 256 M234 262 L232 255 M237 262 L240 256"
           stroke="${pal.deep}" stroke-width="1.6" stroke-linecap="round" opacity="0.45"/>
 
     ${trunkSvg}

@@ -866,7 +866,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 
 .tree-svg-box svg {
   width: 100%;
-  max-width: 300px;
+  max-width: 310px;
   height: auto;
   filter: drop-shadow(0 8px 18px rgba(15, 23, 42, 0.08));
 }

@@ -116,14 +116,18 @@ export const AVATAR_FRAMES = [
 ];
 
 export const TREE_LEVELS = [
-  { level: 1, min: 0,   icon: '🌱', name: '種子發芽' },
-  { level: 2, min: 60,  icon: '🌿', name: '嫩芽小樹' },
-  { level: 3, min: 150, icon: '🌳', name: '茁壯大樹' },
-  { level: 4, min: 240, icon: '🌸', name: '繁花盛開' },
-  { level: 5, min: 360, icon: '🍎', name: '碩果累累' },
-  { level: 6, min: 480, icon: '✨', name: '星光靈樹' },
-  { level: 7, min: 600, icon: '🌈', name: '彩虹聖樹' },
-  { level: 8, min: 720, icon: '👑', name: '傳說世界樹' },
+  { level: 1,  min: 0,   icon: '🌱', name: '種子發芽' },
+  { level: 2,  min: 60,  icon: '🌿', name: '嫩芽小樹' },
+  { level: 3,  min: 140, icon: '🌳', name: '茁壯大樹' },
+  { level: 4,  min: 220, icon: '🌸', name: '繁花盛開' },
+  { level: 5,  min: 300, icon: '🍎', name: '碩果累累' },
+  { level: 6,  min: 390, icon: '✨', name: '星光靈樹' },
+  { level: 7,  min: 480, icon: '🌈', name: '彩虹聖樹' },
+  { level: 8,  min: 580, icon: '🌲', name: '森之巨木' },
+  { level: 9,  min: 680, icon: '☁️', name: '雲端巨樹' },
+  { level: 10, min: 760, icon: '💎', name: '水晶星冠樹' },
+  { level: 11, min: 840, icon: '🌌', name: '銀河守護樹' },
+  { level: 12, min: 920, icon: '👑', name: '傳說世界樹' },
 ];
 
 export const TREE_ACCESSORIES = [
@@ -139,6 +143,9 @@ export const TREE_ACCESSORIES = [
   { id: 'swing',     threshold: 600, icon: '🪵', name: '樹下木頭盪鞦韆' },
   { id: 'owl',       threshold: 660, icon: '🦉', name: '樹洞裡的貓頭鷹' },
   { id: 'lanterns',  threshold: 720, icon: '🎇', name: '漂浮祈願小天燈' },
+  { id: 'balloon',   threshold: 780, icon: '🎈', name: '雲端彩色熱氣球' },
+  { id: 'mooncharm', threshold: 840, icon: '🌙', name: '星月黃金吊飾' },
+  { id: 'meteors',   threshold: 900, icon: '🌠', name: '夢幻許願流星雨' },
 ];
 
 export const STREAK_TIERS = [
@@ -382,6 +389,9 @@ export function createDemoBoardData() {
         swing: true,
         owl: true,
         lanterns: true,
+        balloon: true,
+        mooncharm: true,
+        meteors: true,
       },
     },
     students,
