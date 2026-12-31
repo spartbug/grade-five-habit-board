@@ -22,7 +22,7 @@ import {
   formatDateISO,
   createDefaultStudentAppearance,
   createDemoBoardData,
-} from './assets.js?v=20261228c';
+} from './assets.js?v=20261231a';
 
 // ==========================================================================
 // Application State & Persistence Layer (Server Sync + LocalStorage Fallback)
@@ -544,14 +544,20 @@ function getMonthlySchoolDays(year, monthIndex) {
   return Math.max(1, count);
 }
 
+function getMonthlyTrophyCap(schoolDays) {
+  return Math.min(20, schoolDays);
+}
+
 function getMonthlyStreakTiers(schoolDays) {
-  const base = STREAK_TIERS.filter((t) => t.days < schoolDays);
-  return [...base, { days: schoolDays, icon: '👑', name: '本月全勤冠軍' }];
+  const cap = getMonthlyTrophyCap(schoolDays);
+  const base = STREAK_TIERS.filter((t) => t.days < cap);
+  return [...base, { days: cap, icon: '👑', name: '本月全勤冠軍' }];
 }
 
 function computeMonthProgressForStudent(studentId, year, monthIndex) {
   const prefix = `${year}-${String(monthIndex + 1).padStart(2, '0')}-`;
   const schoolDays = getMonthlySchoolDays(year, monthIndex);
+  const trophyMaxDays = getMonthlyTrophyCap(schoolDays);
   const dates = Object.keys(board.records)
     .filter((d) => d.startsWith(prefix) && d <= LAST_TERM_DATE)
     .sort();
@@ -577,10 +583,11 @@ function computeMonthProgressForStudent(studentId, year, monthIndex) {
 
   return {
     schoolDays,
+    trophyMaxDays,
     monthDone,
     monthAssigned,
     monthFullDays: fullDays,
-    fullMonthAchieved: fullDays >= schoolDays,
+    fullMonthAchieved: fullDays >= trophyMaxDays,
   };
 }
 
@@ -631,6 +638,7 @@ function computeStudentStats(studentId, refDateStr = ui.viewDate) {
     totalFullDays,
     bestMonthlyFullDaysEver,
     schoolDays: viewMonth.schoolDays,
+    trophyMaxDays: viewMonth.trophyMaxDays,
     avatarFrameReq,
     monthLabel: `${ry} 年 ${rm} 月`,
     tiers: getMonthlyStreakTiers(viewMonth.schoolDays),
@@ -1903,7 +1911,7 @@ function renderCustomizeModal() {
   document.getElementById('customModalAvatar').innerHTML = renderAvatarHtml(stu, u, 48, true);
   document.getElementById('customModalTitle').textContent = `裝扮「${stu.name}」的專屬卡片`;
   document.getElementById('customModalSubtitle').textContent =
-    `累積完成 ${stats.totalDone} 次 · 本月累積 ${stats.monthFullDays}/${stats.schoolDays} 天 · 單月最高 ${stats.bestMonthlyFullDaysEver} 天`;
+    `累積完成 ${stats.totalDone} 次 · 本月累積 ${stats.monthFullDays}/${stats.trophyMaxDays} 天 · 單月最高 ${stats.bestMonthlyFullDaysEver} 天`;
 
   const avMode = stu.avatarMode || 'none';
   const avatarPicker =
@@ -2040,6 +2048,7 @@ function openTrophyModal(studentId = null) {
   const bodyEl = document.getElementById('trophyModalBody');
   const [vy, vm] = ui.viewDate.split('-').map(Number);
   const viewSchoolDays = getMonthlySchoolDays(vy, vm - 1);
+  const viewTrophyMax = getMonthlyTrophyCap(viewSchoolDays);
   const viewTiers = getMonthlyStreakTiers(viewSchoolDays);
   const viewMonthLabel = `${vy} 年 ${vm} 月`;
 
@@ -2047,7 +2056,7 @@ function openTrophyModal(studentId = null) {
     titleEl.textContent = `🏆 ${viewMonthLabel} 累積達成獎盃（共 ${viewTiers.length} 階）`;
     bodyEl.innerHTML = `
       <p style="margin:0; font-size:0.86rem; color:var(--text-muted);">
-        計算規則：<strong>獎盃每月 1 日重新計算</strong>，上限為當月上課天數（${viewMonthLabel} 共 <strong>${viewSchoolDays} 個上課日</strong>）。凡有安排任務且非免計的日子，當日全部完成即累積 1 天（<strong>不須連續，中斷不會歸零</strong>）。已解鎖的個人化裝飾會永久保留！
+        計算規則：<strong>獎盃每月 1 日重新計算</strong>，最高目標上限為 <strong>20 天</strong>（若當月上課日少於 20 天則依實際上課日；${viewMonthLabel} 最高目標為 <strong>${viewTrophyMax} 天</strong>）。凡有安排任務且非免計的日子，當日全部完成即累積 1 天（<strong>不須連續，中斷不會歸零</strong>）。已解鎖的個人化裝飾會永久保留！
       </p>
       <div class="trophy-grid">
         ${viewTiers.map(
@@ -2065,12 +2074,12 @@ function openTrophyModal(studentId = null) {
     titleEl.textContent = `🏆 ${stu.name} 的 ${stats.monthLabel} 成就獎盃櫃`;
     bodyEl.innerHTML = `
       <p style="margin:0; font-size:0.82rem; color:var(--text-muted);">
-        📅 成就獎盃採<strong>當月累積計算</strong>（不須連續、每月 1 日刷新），${stats.monthLabel} 最多可累積 <strong>${stats.schoolDays} 個上課日</strong>。
+        📅 成就獎盃採<strong>當月累積計算</strong>（不須連續、每月 1 日刷新），${stats.monthLabel} 最高獎勵目標為 <strong>${stats.trophyMaxDays} 天</strong>。
       </p>
       <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; text-align:center;">
         <div style="padding:12px; border-radius:14px; background:var(--surface-soft);">
           <div style="font-size:0.76rem; color:var(--text-muted);">本月累積達成</div>
-          <div style="font-size:1.3rem; font-weight:800; color:var(--accent);">${stats.monthFullDays} / ${stats.schoolDays} 天</div>
+          <div style="font-size:1.3rem; font-weight:800; color:var(--accent);">${stats.monthFullDays} / ${stats.trophyMaxDays} 天</div>
         </div>
         <div style="padding:12px; border-radius:14px; background:var(--surface-soft);">
           <div style="font-size:0.76rem; color:var(--text-muted);">歷月累積達成</div>
@@ -2084,7 +2093,7 @@ function openTrophyModal(studentId = null) {
 
       <div style="padding:12px 14px; border-radius:14px; background:var(--surface-soft);">
         <div style="font-size:0.84rem; font-weight:700; margin-bottom:6px;">
-          ${next ? `距離下一個本月獎盃「${next.icon} ${next.name}（累積 ${next.days} 天）」還差 ${next.days - stats.monthFullDays} 天` : `🎉 太棒了！已經征服 ${stats.monthLabel} 全勤冠軍（${stats.schoolDays} 天）！`}
+          ${next ? `距離下一個本月獎盃「${next.icon} ${next.name}（累積 ${next.days} 天）」還差 ${next.days - stats.monthFullDays} 天` : `🎉 太棒了！已經征服 ${stats.monthLabel} 全勤冠軍（累積達 ${stats.trophyMaxDays} 天）！`}
         </div>
         <div class="linear-track"><div class="linear-fill" style="width:${pctNext}%;"></div></div>
       </div>
